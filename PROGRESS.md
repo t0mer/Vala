@@ -65,3 +65,19 @@ Written for someone who was not watching. Newest milestone last.
 - After an approval the first progress message can take up to 60 seconds to appear.
 
 **Not tested:** real download timing; whether real Sonarr puts a season pack's whole size on every row (the code assumes so, and counts one row); arr-mcp's library cache can make episode counts up to 5 minutes old.
+
+## M4: Claude, free text, limits (UNPROVEN)
+
+**Unproven:** the milestone is done "when the intent set passes", and the set has not been run: there is no `ANTHROPIC_API_KEY` where this was built. 42 phrases, half in Hebrew, are in `internal/intent/live_test.go`; run them with `ANTHROPIC_API_KEY=... go test -tags live -run Phrases -v ./internal/intent/`. They cost a little money.
+
+**Built:** one structured-output call per free-text message (15 s, one retry); validation in Go; the last 3 messages of 10 minutes as context, kept in memory only; hourly per-chat and daily limits; music refusal.
+
+**Proven by tests** (against a stand-in for the API): no tools and no ids or names are sent; refusal, cut-off and invalid answers are "not understood"; with Claude failing or over the limit the commands still work; music makes no arr-mcp call; an injection message cannot approve or add.
+
+**Decisions**
+- The reply language is detected from the script of the message, not taken from the model's `language` field.
+- `effort: low` is sent, except to Claude Haiku 4.x models, which reject it.
+- The daily limit counts UTC days.
+- SDK: `anthropic-sdk-go/v2` (the current major version).
+
+**Note on history:** commit `cf6653f` does not build on its own; the commit after it does. History was not rewritten.
