@@ -1,0 +1,2 @@
+# .env.example: an empty token followed by the next variable name, not a secret.
+9253575e31273bd6af1873ef89df22f79de2ae4f:.env.example:generic-api-key:10
