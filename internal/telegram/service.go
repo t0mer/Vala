@@ -16,6 +16,8 @@ import (
 
 	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/health"
+	"github.com/t0mer/vala/internal/request"
+	"github.com/t0mer/vala/internal/store"
 )
 
 // ErrConflict means another process polls the same bot token.
@@ -29,8 +31,10 @@ const (
 
 // Options configure a Service.
 type Options struct {
-	Config *config.Config
-	Log    *slog.Logger
+	Config  *config.Config
+	Log     *slog.Logger
+	Store   *store.Store
+	Catalog request.Catalog
 	// ServerURL replaces the Telegram API address in tests.
 	ServerURL string
 }
@@ -40,6 +44,8 @@ type Service struct {
 	cfg       *config.Config
 	log       *slog.Logger
 	serverURL string
+	store     *store.Store
+	catalog   request.Catalog
 
 	api      *bot.Bot
 	username string
@@ -54,6 +60,8 @@ func New(o Options) *Service {
 		cfg:       o.Config,
 		log:       o.Log,
 		serverURL: o.ServerURL,
+		store:     o.Store,
+		catalog:   o.Catalog,
 		strangers: newDailyLimit(strangerRepliesPerDay, time.Now),
 	}
 }
@@ -138,7 +146,10 @@ func (s *Service) handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 			s.log.Error("handler panic", "update_id", u.ID, "panic", fmt.Sprint(r))
 		}
 	}()
-	if u.Message != nil {
+	switch {
+	case u.Message != nil:
 		s.onMessage(ctx, u.Message)
+	case u.CallbackQuery != nil:
+		s.onCallback(ctx, u.CallbackQuery)
 	}
 }

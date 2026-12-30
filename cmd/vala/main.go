@@ -14,9 +14,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/health"
 	"github.com/t0mer/vala/internal/logx"
+	"github.com/t0mer/vala/internal/request"
+	"github.com/t0mer/vala/internal/store"
 	"github.com/t0mer/vala/internal/telegram"
 )
 
@@ -60,10 +63,10 @@ func newRoot(out io.Writer) *cobra.Command {
 		},
 		&cobra.Command{
 			Use:   "check",
-			Short: "Validate the settings",
+			Short: "Validate the settings and the connection to arr-mcp",
 			Args:  cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				return check(envFile, out)
+				return check(cmd.Context(), envFile, out)
 			},
 		},
 		&cobra.Command{
@@ -107,7 +110,7 @@ func load(envFile string) (*config.Config, string, error) {
 	return cfg, file, nil
 }
 
-func check(envFile string, out io.Writer) error {
+func check(ctx context.Context, envFile string, out io.Writer) error {
 	cfg, file, err := load(envFile)
 	if err != nil {
 		return err
@@ -119,6 +122,13 @@ func check(envFile string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "settings: ok")
+
+	media := arr.New(cfg.ArrURL, cfg.ArrToken.Reveal())
+	defer func() { _ = media.Close() }()
+	if err := media.Ping(ctx); err != nil {
+		return fmt.Errorf("arr-mcp: %w", err)
+	}
+	fmt.Fprintln(out, "arr-mcp: ok")
 	return nil
 }
 
@@ -139,7 +149,15 @@ func serve(ctx context.Context, envFile string, out io.Writer) error {
 	}
 	log.Info("starting", "version", version, "commit", commit)
 
-	err = telegram.New(telegram.Options{Config: cfg, Log: log}).Run(ctx)
+	db, err := store.Open(ctx, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	media := arr.New(cfg.ArrURL, cfg.ArrToken.Reveal())
+	defer func() { _ = media.Close() }()
+
+	err = telegram.New(telegram.Options{Config: cfg, Log: log, Store: db, Catalog: request.Catalog{Arr: media}}).Run(ctx)
 	if err != nil {
 		log.Error("stopped", "error", err)
 		return fmt.Errorf("running the bot: see the log")

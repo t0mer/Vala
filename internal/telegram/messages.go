@@ -2,12 +2,16 @@ package telegram
 
 import (
 	"context"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
+	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/i18n"
+	"github.com/t0mer/vala/internal/request"
 )
 
 // incoming is a message addressed to Vala.
@@ -85,9 +89,35 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 	switch in.command {
 	case "id":
 		s.reply(ctx, in.chatID, i18n.T(in.lang, "your_chat_id", "id", in.chatID))
+	case "movie", "show":
+		kind := arr.Movie
+		if in.command == "show" {
+			kind = arr.Series
+		}
+		if in.args == "" {
+			s.reply(ctx, in.chatID, i18n.T(in.lang, "usage_"+kind))
+			return
+		}
+		title, year := splitYear(in.args)
+		s.search(ctx, asked{chatID: in.chatID, userID: in.userID, lang: in.lang}, request.Query{Title: title, Year: year, Kind: kind})
 	default:
 		s.sendHelp(ctx, in)
 	}
+}
+
+// splitYear takes a year off the end of a title: "Dune 2021" or "Dune (2021)".
+// A title that is only a number, such as "1984", stays a title.
+func splitYear(s string) (string, int) {
+	i := strings.LastIndexByte(s, ' ')
+	if i < 0 {
+		return s, 0
+	}
+	tail := strings.Trim(s[i+1:], "()")
+	year, err := strconv.Atoi(tail)
+	if err != nil || len(tail) != 4 || year < 1880 || year > time.Now().Year()+5 {
+		return s, 0
+	}
+	return strings.TrimSpace(s[:i]), year
 }
 
 // onStranger tells a chat that is not allowed its id, and nothing else.

@@ -35,7 +35,13 @@ func testConfig(t *testing.T) *config.Config {
 
 func start(t *testing.T, cfg *config.Config, tg *faketg.Server) <-chan error {
 	t.Helper()
-	s := New(Options{Config: cfg, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), ServerURL: tg.URL})
+	return startWith(t, Options{Config: cfg}, tg)
+}
+
+func startWith(t *testing.T, o Options, tg *faketg.Server) <-chan error {
+	t.Helper()
+	o.Log, o.ServerURL = slog.New(slog.NewTextHandler(io.Discard, nil)), tg.URL
+	s := New(o)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	stopped := make(chan struct{})
