@@ -240,7 +240,8 @@ Environment variables are the only configuration. Vala also reads `./.env` when 
 | `LABEL_ROOT_FOLDERS` | empty | `label=/path` pairs, comma-separated |
 | `QUALITY_PROFILE_MOVIES`, `QUALITY_PROFILE_SHOWS` | empty | Name or id. Needed when the service has more than one |
 | `ROOT_FOLDER_MOVIES`, `ROOT_FOLDER_SHOWS` | empty | Needed when the service has more than one, unless every label sets its own |
-| `DEFAULT_LANGUAGE` | `he` | `he` or `en`, when a message shows no language |
+| `BOT_NAME` | `Vala` | What the bot calls itself in its messages. The name and picture Telegram shows are set in BotFather |
+| `DEFAULT_LANGUAGE` | `he` | `he` or `en`. Used when a message shows no language, such as a bare `/help`, and for alerts to the approver. Otherwise the reply follows the message's language |
 | `MIN_FREE_GB` | `50` | Warn the approver below this |
 | `REQUEST_EXPIRY_HOURS` | `72` | Unanswered requests expire |
 | `PROGRESS_INTERVAL_SECONDS` | `15` | Progress updates. At least 10; `0` turns them off |

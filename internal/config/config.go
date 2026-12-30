@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	// The container image has no time zone database.
 	_ "time/tzdata"
@@ -59,6 +61,8 @@ type Config struct {
 	RootFolderMovies     string
 	RootFolderShows      string
 
+	// BotName is what the bot calls itself.
+	BotName          string
 	DefaultLanguage  string
 	MinFreeGB        int
 	RequestExpiry    time.Duration
@@ -240,6 +244,11 @@ func Load(env map[string]string) (*Config, error) {
 		default:
 			c.LabelRootFolders[label] = path
 		}
+	}
+
+	c.BotName = strings.TrimSpace(l.str("BOT_NAME", "Vala"))
+	if c.BotName == "" || utf8.RuneCountInString(c.BotName) > 64 || strings.ContainsFunc(c.BotName, unicode.IsControl) {
+		l.fail("BOT_NAME", "must be 1 to 64 characters on one line")
 	}
 
 	c.DefaultLanguage = strings.ToLower(l.str("DEFAULT_LANGUAGE", "he"))

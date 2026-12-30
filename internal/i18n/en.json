@@ -1,7 +1,7 @@
 {
   "your_chat_id": "This chat's id is <code>{id}</code>.",
   "no_access": "This chat's id is <code>{id}</code>. Ask the owner for access.",
-  "help": "Hi, I'm Vala. I find films and shows.\n\n/movie <i>title</i> - search for a film\n/show <i>title</i> - search for a show\n/status - your requests\n/upcoming - what is coming in the next 14 days\n/cancel - cancel a request that was not approved yet\n/id - this chat's id\n\nExample: <code>/movie Dune 2021</code>\nMusic is not supported.",
+  "help": "Hi, I'm {name}. I find films and shows.\n\n/movie <i>title</i> - search for a film\n/show <i>title</i> - search for a show\n/status - your requests\n/upcoming - what is coming in the next 14 days\n/cancel - cancel a request that was not approved yet\n/id - this chat's id\n\nExample: <code>/movie Dune 2021</code>\nMusic is not supported.",
   "help_approver": "For you as approver:\n/pending - requests waiting for a decision\n/health - service status, labels and free space",
   "usage_movie": "Which film? For example: <code>/movie Dune 2021</code>",
   "usage_series": "Which show? For example: <code>/show Severance</code>",

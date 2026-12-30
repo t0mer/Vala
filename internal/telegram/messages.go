@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"html"
 	"strconv"
 	"strings"
 	"time"
@@ -163,7 +164,7 @@ func (s *Service) onStranger(ctx context.Context, in incoming) {
 }
 
 func (s *Service) sendHelp(ctx context.Context, in incoming) {
-	text := i18n.T(in.lang, "help")
+	text := i18n.T(in.lang, "help", "name", html.EscapeString(i18n.Isolate(s.cfg.BotName)))
 	if in.chatID == s.cfg.ApproverChatID {
 		text += "\n\n" + i18n.T(in.lang, "help_approver")
 	}
