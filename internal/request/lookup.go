@@ -32,6 +32,8 @@ type Media struct {
 	Seasons  int      `json:"seasons,omitempty"`
 	TMDBLink string   `json:"tmdbLink,omitempty"`
 	IMDBLink string   `json:"imdbLink,omitempty"`
+	// Wanted is the season the person named, or zero.
+	Wanted int `json:"wanted,omitempty"`
 	// Alternatives are the other results, offered by "not this one".
 	Alternatives []Media            `json:"alternatives,omitempty"`
 	Ratings      map[string]float64 `json:"ratings,omitempty"`
@@ -86,6 +88,8 @@ type Query struct {
 	Alternative string
 	Year        int
 	Kind        string
+	// Season is the season the person named, or zero.
+	Season int
 }
 
 // Found is the answer of a lookup.

@@ -19,6 +19,8 @@ import (
 const (
 	OpAdd    = "add"
 	OpSearch = "search"
+	// OpSeasons fetches more seasons of a series that is already managed.
+	OpSeasons = "seasons"
 )
 
 // The kinds of notice in the outbox.
@@ -378,6 +380,9 @@ func (s *Service) execute(ctx context.Context, r store.Request) (store.Request, 
 		return s.fail(ctx, r, err)
 	}
 
+	if r.Operation == OpSeasons {
+		return s.fetchSeasons(ctx, r)
+	}
 	if r.Operation == OpSearch {
 		if _, err := s.catalog.Arr.TriggerSearch(ctx, arr.Ref{Service: r.Service, ID: r.ItemID}, r.Season); err != nil {
 			return s.fail(ctx, r, err)
@@ -462,8 +467,13 @@ func (s *Service) added(ctx context.Context, r store.Request, itemID string) (st
 func (s *Service) fail(ctx context.Context, r store.Request, cause error) (store.Request, error) {
 	s.log.Warn("adding failed", "request", r.ID, "error", cause)
 	message := cause.Error()
-	var toolErr *arr.ToolError
-	if errors.As(cause, &toolErr) {
+	var (
+		toolErr *arr.ToolError
+		half    *partialError
+	)
+	if errors.As(cause, &half) {
+		message = half.text
+	} else if errors.As(cause, &toolErr) {
 		message = toolErr.Message
 	} else if errors.Is(cause, arr.ErrUnavailable) {
 		message = arr.ErrUnavailable.Error()
@@ -513,6 +523,14 @@ func (s *Service) recoverOne(ctx context.Context, r store.Request) error {
 	if err != nil {
 		return err
 	}
+	// Some of the seasons may have been asked for. Retry carries on.
+	if r.Operation == OpSeasons && r.Step != "" {
+		_, err := s.fail(ctx, r, errors.New("interrupted by a restart"))
+		if s.stillAdding(ctx, r.ID) {
+			return err
+		}
+		return nil
+	}
 	if r.Operation == OpAdd {
 		found, err := s.catalog.Find(ctx, Query{Title: m.Title, Year: m.Year, Kind: r.Kind})
 		if err != nil {
@@ -535,6 +553,11 @@ func (s *Service) recoverOne(ctx context.Context, r store.Request) error {
 		}}
 	})
 	return err
+}
+
+func (s *Service) stillAdding(ctx context.Context, id int64) bool {
+	r, err := s.store.Request(ctx, id)
+	return err != nil || r.State == Adding
 }
 
 // Expire closes requests nobody answered and drafts nobody used, and deletes

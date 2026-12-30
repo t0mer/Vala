@@ -345,15 +345,16 @@ func (t *Tracker) counts(ctx context.Context, r store.Request) (onDisk, aired in
 	if err != nil {
 		return 0, 0, err
 	}
+	wanted := request.SeasonsOf(r)
 	latest := 0
 	for _, s := range merged.Seasons {
 		latest = max(latest, s.Season)
 	}
 	for _, s := range merged.Seasons {
 		switch {
-		case r.Season >= 0 && s.Season != r.Season:
-		case r.Season < 0 && s.Season == 0:
-		case r.Season < 0 && r.Scope == request.ScopeLatest && s.Season != latest:
+		case len(wanted) > 0 && !slices.Contains(wanted, s.Season):
+		case len(wanted) == 0 && s.Season == 0:
+		case r.Scope == request.ScopeLatest && s.Season != latest:
 		default:
 			onDisk += s.OnDisk
 			aired += s.Aired
