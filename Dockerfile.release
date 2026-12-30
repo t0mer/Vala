@@ -1,0 +1,16 @@
+# Used by goreleaser: packages the binaries it built, so the image and the
+# archives come from the same build.
+FROM --platform=$BUILDPLATFORM alpine:3.23 AS base
+RUN apk add --no-cache ca-certificates && mkdir /data-dir
+
+FROM scratch
+ARG TARGETPLATFORM
+COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY $TARGETPLATFORM/vala /vala
+COPY --from=base --chown=65532:65532 /data-dir /data
+USER 65532:65532
+ENV DATA_DIR=/data
+VOLUME ["/data"]
+HEALTHCHECK --interval=60s --timeout=10s --start-period=90s --retries=3 CMD ["/vala", "healthcheck"]
+ENTRYPOINT ["/vala"]
+CMD ["serve"]

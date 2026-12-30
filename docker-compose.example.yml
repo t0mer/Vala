@@ -1,0 +1,20 @@
+services:
+  vala:
+    image: techblog/vala:latest
+    container_name: vala
+    env_file: .env
+    volumes:
+      - vala-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Vala and arr-mcp need a shared network for http://arr-mcp:6060 to resolve.
+    # networks: [media]
+
+volumes:
+  vala-data:
+
+# networks:
+#   media:
+#     external: true
