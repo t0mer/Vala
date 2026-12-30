@@ -102,5 +102,15 @@
   "music_unsupported": "מצטערת, אני מטפלת רק בסרטים ובסדרות, לא במוזיקה.",
   "not_understood": "לא הבנתי. אפשר להשתמש ב-/movie או ב-/show ואחריו שם הכותר.",
   "llm_unavailable": "כרגע אני לא מצליחה לקרוא טקסט חופשי. אפשר להשתמש ב-/movie או ב-/show ואחריו שם הכותר.",
-  "rate_limited": "אלה הרבה הודעות. נסו שוב מאוחר יותר, או השתמשו ב-/movie או ב-/show."
+  "rate_limited": "אלה הרבה הודעות. נסו שוב מאוחר יותר, או השתמשו ב-/movie או ב-/show.",
+  "button_all_seasons": "כל העונות",
+  "button_latest_season": "רק העונה האחרונה",
+  "button_future": "רק פרקים חדשים",
+  "button_season": "להוריד את עונה {season}",
+  "button_all_missing": "להוריד את כל מה שחסר",
+  "wants_seasons": "עונות מבוקשות: {seasons}",
+  "scope_all": "כל העונות",
+  "scope_lastSeason": "רק העונה האחרונה",
+  "scope_future": "רק פרקים חדשים",
+  "scope_": "כל העונות"
 }

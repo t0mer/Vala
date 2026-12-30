@@ -65,6 +65,9 @@ func (s *Service) search(ctx context.Context, a asked, q request.Query) {
 		s.reply(ctx, a.chatID, i18n.T(a.lang, "not_found", "title", html.EscapeString(i18n.Isolate(cut(q.Title, 200)))))
 		return
 	}
+	for i := range found.All {
+		found.All[i].Wanted = q.Season
+	}
 	options := found.All[:min(len(found.All), request.MaxChoices)]
 	if found.Exact != nil {
 		exact := *found.Exact
@@ -142,8 +145,8 @@ func (s *Service) show(ctx context.Context, a asked, m request.Media) {
 		s.replyFailure(ctx, a, err)
 		return
 	}
-	if operation, label := offer(status); operation != "" {
-		s.offerCard(ctx, a, m, status, operation, label)
+	if operation, choices := offer(a.lang, m, status); operation != "" {
+		s.offerCard(ctx, a, m, status, operation, choices)
 		return
 	}
 	if _, err := s.sendCard(ctx, a.chatID, a.lang, m, s.statusBlocks(a.lang, status), nil); err != nil {

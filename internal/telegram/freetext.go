@@ -127,6 +127,9 @@ func (s *Service) act(ctx context.Context, in incoming, a asked, got intent.Resu
 		case intent.Series:
 			q.Kind = arr.Series
 		}
+		if got.Scope == intent.SeasonsSpecific && got.Season > 0 {
+			q.Season = got.Season
+		}
 		s.search(ctx, a, q)
 	case intent.Status:
 		s.status(ctx, a)

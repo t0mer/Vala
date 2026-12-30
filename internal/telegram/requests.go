@@ -2,12 +2,15 @@ package telegram
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"html"
+	"slices"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
+	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/i18n"
 	"github.com/t0mer/vala/internal/request"
 	"github.com/t0mer/vala/internal/store"
@@ -20,20 +23,54 @@ const (
 	actionCancel = "cancel"
 )
 
+// choice is one way of asking for the title on a card.
+type choice struct {
+	text string
+	// scope is the part of a series, or empty.
+	scope string
+}
+
+// maxSeasonButtons keeps the card within a screen.
+const maxSeasonButtons = 8
+
 // offer is what the card of a title can lead to.
-func offer(st request.Status) (operation, label string) {
-	switch st.State {
-	case request.Missing:
-		return request.OpAdd, "button_request"
-	case request.Tracked:
-		return request.OpSearch, "button_search_again"
+func offer(lang string, m request.Media, st request.Status) (operation string, choices []choice) {
+	switch {
+	case st.State == request.Missing && m.Kind == arr.Series:
+		return request.OpAdd, []choice{
+			{i18n.T(lang, "button_all_seasons"), request.ScopeAll},
+			{i18n.T(lang, "button_latest_season"), request.ScopeLatest},
+			{i18n.T(lang, "button_future"), request.ScopeFuture},
+		}
+	case st.State == request.Missing:
+		return request.OpAdd, []choice{{text: i18n.T(lang, "button_request")}}
+	case st.State == request.Tracked:
+		return request.OpSearch, []choice{{text: i18n.T(lang, "button_search_again")}}
+	case st.State == request.Partial:
+		missing := request.MissingSeasons(st.Seasons)
+		if len(missing) == 0 {
+			return "", nil
+		}
+		season := func(n int) choice {
+			return choice{i18n.T(lang, "button_season", "season", n), request.SeasonScope([]int{n})}
+		}
+		if slices.Contains(missing, m.Wanted) {
+			return request.OpSeasons, []choice{season(m.Wanted)}
+		}
+		for _, n := range missing[max(0, len(missing)-maxSeasonButtons):] {
+			choices = append(choices, season(n))
+		}
+		if len(missing) > 1 {
+			choices = append(choices, choice{i18n.T(lang, "button_all_missing"), request.SeasonScope(missing)})
+		}
+		return request.OpSeasons, choices
 	}
-	return "", ""
+	return "", nil
 }
 
 // offerCard sends a card with the buttons that turn it into a request. The
 // approver's own card is the approval card.
-func (s *Service) offerCard(ctx context.Context, a asked, m request.Media, st request.Status, operation, label string) {
+func (s *Service) offerCard(ctx context.Context, a asked, m request.Media, st request.Status, operation string, choices []choice) {
 	draft, err := s.requests.Draft(ctx, m, operation, request.Requester{
 		ChatID: a.chatID, UserID: a.userID, Name: a.name, ChatTitle: a.chatTitle, Text: a.text, Lang: a.lang,
 	})
@@ -41,23 +78,39 @@ func (s *Service) offerCard(ctx context.Context, a asked, m request.Media, st re
 		s.replyFailure(ctx, a, err)
 		return
 	}
-	if s.requests.Merged(draft) {
+	// The approver's own request goes straight to the approval card, unless
+	// there is still something to choose.
+	merged := s.requests.Merged(draft)
+	if merged && len(choices) == 1 {
+		if choices[0].scope != "" {
+			if err := s.requests.Choose(ctx, draft.ID, choices[0].scope); err != nil {
+				s.replyFailure(ctx, a, err)
+				return
+			}
+		}
 		s.submit(ctx, a, draft.ID)
 		return
 	}
 
-	first := []models.InlineKeyboardButton{}
-	for _, b := range []struct{ text, action string }{
-		{label, actionSubmit}, {"button_not_this", actionNext}, {"button_cancel", actionCancel},
-	} {
+	var rows [][]models.InlineKeyboardButton
+	for _, c := range choices {
+		button, err := s.button(ctx, c.text, a.userID, actionSubmit, draft.ID, c.scope, pickTTL)
+		if err != nil {
+			s.replyFailure(ctx, a, err)
+			return
+		}
+		rows = append(rows, []models.InlineKeyboardButton{button})
+	}
+	var last []models.InlineKeyboardButton
+	for _, b := range []struct{ text, action string }{{"button_not_this", actionNext}, {"button_cancel", actionCancel}} {
 		button, err := s.button(ctx, i18n.T(a.lang, b.text), a.userID, b.action, draft.ID, nil, pickTTL)
 		if err != nil {
 			s.replyFailure(ctx, a, err)
 			return
 		}
-		first = append(first, button)
+		last = append(last, button)
 	}
-	keyboard := &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{first[:1], first[1:]}}
+	keyboard := &models.InlineKeyboardMarkup{InlineKeyboard: append(rows, last)}
 	if _, err := s.sendCard(ctx, a.chatID, a.lang, m, s.statusBlocks(a.lang, st), keyboard); err != nil {
 		s.log.Warn("send failed", "chat_id", a.chatID, "error", err)
 	}
@@ -148,6 +201,17 @@ func (s *Service) onRequester(ctx context.Context, a asked, action store.Action,
 	s.removeButtons(ctx, a.chatID, messageID)
 	switch action.Action {
 	case actionSubmit:
+		var scope string
+		if err := json.Unmarshal([]byte(action.Value), &scope); err != nil {
+			s.log.Error("reading action value", "error", err)
+			return
+		}
+		if scope != "" {
+			if err := s.requests.Choose(ctx, r.ID, scope); err != nil {
+				s.reply(ctx, a.chatID, i18n.T(a.lang, "already_handled"))
+				return
+			}
+		}
 		s.submit(ctx, a, r.ID)
 	case actionNext:
 		if _, err := s.requests.Cancel(ctx, r.ID, a.userID); err != nil {

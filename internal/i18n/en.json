@@ -102,5 +102,15 @@
   "music_unsupported": "Sorry, I only handle films and shows, not music.",
   "not_understood": "I did not understand that. You can use /movie or /show followed by the title.",
   "llm_unavailable": "I cannot read free text right now. Use /movie or /show followed by the title.",
-  "rate_limited": "That is a lot of messages. Try again later, or use /movie or /show."
+  "rate_limited": "That is a lot of messages. Try again later, or use /movie or /show.",
+  "button_all_seasons": "All seasons",
+  "button_latest_season": "Latest season only",
+  "button_future": "Future episodes only",
+  "button_season": "Get season {season}",
+  "button_all_missing": "Get everything missing",
+  "wants_seasons": "Seasons wanted: {seasons}",
+  "scope_all": "All seasons",
+  "scope_lastSeason": "Latest season only",
+  "scope_future": "Future episodes only",
+  "scope_": "All seasons"
 }

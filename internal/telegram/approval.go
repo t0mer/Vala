@@ -9,6 +9,7 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
+	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/i18n"
 	"github.com/t0mer/vala/internal/request"
 	"github.com/t0mer/vala/internal/store"
@@ -58,6 +59,16 @@ func (s *Service) approverView(ctx context.Context, r store.Request) ([]block, m
 	}
 	if r.Operation == request.OpSearch {
 		out = append(out, escaped(lang, "wants_search"))
+	}
+	switch seasons := request.SeasonsOf(r); {
+	case len(seasons) > 0:
+		list := make([]string, len(seasons))
+		for i, n := range seasons {
+			list[i] = itoa(n)
+		}
+		out = append(out, escaped(lang, "wants_seasons", "seasons", strings.Join(list, ", ")))
+	case r.Kind == arr.Series && r.Operation == request.OpAdd:
+		out = append(out, escaped(lang, "scope_"+r.Scope))
 	}
 	if r.Label != "" {
 		out = append(out, escaped(lang, "label_line", "label", r.Label))
