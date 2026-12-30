@@ -18,6 +18,7 @@ import (
 	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/health"
 	"github.com/t0mer/vala/internal/request"
+	"github.com/t0mer/vala/internal/tracker"
 )
 
 // ErrConflict means another process polls the same bot token.
@@ -45,6 +46,7 @@ type Service struct {
 	serverURL string
 	requests  *request.Service
 	wake      chan struct{}
+	edits     *editLimit
 
 	api      *bot.Bot
 	username string
@@ -61,6 +63,7 @@ func New(o Options) *Service {
 		serverURL: o.ServerURL,
 		requests:  o.Requests,
 		wake:      make(chan struct{}, 1),
+		edits:     newEditLimit(time.Now),
 		strangers: newDailyLimit(strangerRepliesPerDay, time.Now),
 	}
 }
@@ -136,6 +139,7 @@ func (s *Service) Run(ctx context.Context) error {
 		background.Go(func() { s.reportSetup(ctx) })
 		background.Go(func() { s.maintain(ctx) })
 		background.Go(func() { s.sendOutbox(ctx) })
+		background.Go(func() { tracker.New(s.cfg, s.requests, s, s.log).Run(ctx) })
 	}
 	api.Start(ctx)
 	cancel(nil)

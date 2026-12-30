@@ -92,6 +92,8 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 	}
 
 	switch in.command {
+	case "status":
+		s.status(ctx, a)
 	case "cancel":
 		s.cancelList(ctx, a)
 	case "pending":

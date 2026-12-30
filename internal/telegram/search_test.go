@@ -24,6 +24,7 @@ type harness struct {
 	store    *store.Store
 	cfg      *config.Config
 	requests *request.Service
+	svc      *Service
 }
 
 func newHarness(t *testing.T) *harness {
@@ -50,7 +51,8 @@ func newHarness(t *testing.T) *harness {
 	cfg.RequestExpiry, cfg.MinFreeGB = 72*time.Hour, 50
 	h.cfg = cfg
 	h.requests = request.NewService(cfg, db, request.Catalog{Arr: client}, slog.New(slog.DiscardHandler))
-	startWith(t, Options{Config: cfg, Requests: h.requests}, h.tg)
+	cfg.ProgressInterval = 15 * time.Second
+	h.svc, _ = startService(t, Options{Config: cfg, Requests: h.requests}, h.tg)
 	return h
 }
 

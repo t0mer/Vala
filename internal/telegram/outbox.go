@@ -123,7 +123,11 @@ func (s *Service) deliver(ctx context.Context, n store.Notice) error {
 			return err
 		}
 		m.Overview = ""
-		_, err = s.sendCard(ctx, n.ChatID, lang, m, []block{{html: text, plain: html.UnescapeString(text)}}, nil)
+		state := []block{{html: text, plain: html.UnescapeString(text)}}
+		if detail := notice.Args["detail"]; detail != "" {
+			state = append(state, plain(detail))
+		}
+		_, err = s.sendCard(ctx, n.ChatID, lang, m, state, nil)
 		return err
 	}
 	_, err := s.send(ctx, n.ChatID, text)

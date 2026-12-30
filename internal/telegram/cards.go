@@ -148,6 +148,8 @@ func renderCard(lang string, m request.Media, state []block, limit int) string {
 	return strings.Join(out, "\n")
 }
 
+func itoa(n int) string { return strconv.Itoa(n) }
+
 func size(bytes int64) string {
 	return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30))
 }

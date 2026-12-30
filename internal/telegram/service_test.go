@@ -40,6 +40,12 @@ func start(t *testing.T, cfg *config.Config, tg *faketg.Server) <-chan error {
 
 func startWith(t *testing.T, o Options, tg *faketg.Server) <-chan error {
 	t.Helper()
+	_, done := startService(t, o, tg)
+	return done
+}
+
+func startService(t *testing.T, o Options, tg *faketg.Server) (*Service, <-chan error) {
+	t.Helper()
 	o.Log, o.ServerURL = slog.New(slog.NewTextHandler(io.Discard, nil)), tg.URL
 	s := New(o)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -57,7 +63,7 @@ func startWith(t *testing.T, o Options, tg *faketg.Server) <-chan error {
 			t.Error("the bot did not stop in time")
 		}
 	})
-	return done
+	return s, done
 }
 
 func message(chat, user int64, text string) *models.Update {

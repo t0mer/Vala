@@ -5,18 +5,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/i18n"
-	"github.com/t0mer/vala/internal/tracker"
 )
 
 // progressLine is the bar, the sizes and the time left, or a word when there is
 // no bar to show.
-func progressLine(lang string, p tracker.Progress) string {
+func progressLine(lang string, p arr.Progress) string {
 	var lines []string
-	if p.Phase != tracker.PhaseDownloading {
+	if p.Phase != arr.PhaseDownloading {
 		lines = append(lines, i18n.T(lang, "phase_"+p.Phase))
 	}
-	if p.Sized && p.Size > 0 && p.Phase != tracker.PhaseImporting {
+	if p.Sized && p.Size > 0 && p.Phase != arr.PhaseImporting {
 		percent := p.Percent()
 		filled := percent / 10
 		lines = append(lines, fmt.Sprintf("%s%s %d%%", strings.Repeat("▓", filled), strings.Repeat("░", 10-filled), percent))
