@@ -149,7 +149,10 @@ func (c Catalog) find(ctx context.Context, title string, year int, kind string) 
 		if (hit.Kind != arr.Movie && hit.Kind != arr.Series) || (kind != "" && hit.Kind != kind) {
 			continue
 		}
-		m := Media{Kind: hit.Kind, Title: hit.Title, Year: hit.Year, IDs: hit.IDs, Ratings: hit.Ratings}
+		// TVDB puts the year into the title to tell remakes apart; it is
+		// shown beside the title anyway.
+		name := strings.TrimSuffix(hit.Title, " ("+strconv.Itoa(hit.Year)+")")
+		m := Media{Kind: hit.Kind, Title: name, Year: hit.Year, IDs: hit.IDs, Ratings: hit.Ratings}
 		if m.ExternalID() <= 0 {
 			continue
 		}

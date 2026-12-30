@@ -211,3 +211,14 @@ func TestSeasonsOfTheOtherInstance(t *testing.T) {
 		t.Errorf("%+v, %v", status, err)
 	}
 }
+
+func TestYearIsNotRepeated(t *testing.T) {
+	h := twoInstances(t)
+	h.arr.Lock(func() {
+		h.arr.Catalog = []fakearr.Title{{Kind: arr.Series, Title: "The Smurfs (2021)", Year: 2021, IDs: arr.IDs{TVDB: 5}}}
+	})
+	found, err := h.requests.Catalog().Find(context.Background(), request.Query{Title: "The Smurfs", Kind: arr.Series})
+	if err != nil || found.Exact == nil || found.Exact.Title != "The Smurfs" {
+		t.Errorf("%+v, %v", found, err)
+	}
+}
