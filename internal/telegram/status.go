@@ -50,7 +50,7 @@ func (s *Service) status(ctx context.Context, a asked) {
 			lines = append(lines, html.EscapeString(i18n.T(a.lang, "asked_by", "name", i18n.Isolate(cut(r.RequesterName, 60)))))
 		}
 		lines = append(lines, i18n.T(a.lang, "status_"+r.State))
-		if progress, ok := arr.Summarize(queue.Items, r.Service, r.ItemID); ok && r.ItemID != "" &&
+		if progress, ok := arr.Summarize(queue.Items, r.Where(), r.ItemID); ok && r.ItemID != "" &&
 			(r.State == request.Fetching || r.State == request.Stuck) {
 			lines = append(lines, html.EscapeString(progressLine(a.lang, progress)))
 		}

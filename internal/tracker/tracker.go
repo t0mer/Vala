@@ -111,7 +111,7 @@ func (t *Tracker) Tick(ctx context.Context) time.Duration {
 		if ctx.Err() != nil {
 			break
 		}
-		if request.Degraded(queue.Degraded, r.Service) {
+		if request.Degraded(queue.Degraded, r.Where()) {
 			// An empty queue from a service that did not answer says nothing.
 			continue
 		}
@@ -189,11 +189,11 @@ func (t *Tracker) follow(ctx context.Context, r store.Request, queue []arr.Queue
 
 	var rows []arr.QueueItem
 	for _, row := range queue {
-		if row.Service == r.Service && row.MediaID == r.ItemID {
+		if row.Service == r.Where() && row.MediaID == r.ItemID {
 			rows = append(rows, row)
 		}
 	}
-	progress, inQueue := arr.Summarize(queue, r.Service, r.ItemID)
+	progress, inQueue := arr.Summarize(queue, r.Where(), r.ItemID)
 	why, stuck := blocked(rows)
 	left := !inQueue && (r.State == request.Fetching || (r.State == request.Stuck && !r.GrabbedAt.IsZero()))
 	arrived := inQueue && r.State != request.Fetching && r.State != request.Stuck
@@ -209,7 +209,7 @@ func (t *Tracker) follow(ctx context.Context, r store.Request, queue []arr.Queue
 	seen := request.Observed{Stuck: stuck, Grabbed: inQueue}
 	var history []arr.HistoryEntry
 	if due {
-		res, err := t.requests.Catalog().Arr.History(ctx, arr.Ref{Service: r.Service, ID: r.ItemID}, r.ApprovedAt)
+		res, err := t.requests.Catalog().Arr.History(ctx, arr.Ref{Service: r.Where(), ID: r.ItemID}, r.ApprovedAt)
 		if err != nil {
 			return inQueue, err
 		}
@@ -248,7 +248,7 @@ func (t *Tracker) follow(ctx context.Context, r store.Request, queue []arr.Queue
 
 	switch {
 	case stuck && now.Sub(r.StuckSince) >= stuckAfter && r.State != request.Stuck:
-		if d, err := t.requests.Catalog().Arr.Diagnose(ctx, arr.Ref{Service: r.Service, ID: r.ItemID}); err == nil && d.Verdict.Summary != "" {
+		if d, err := t.requests.Catalog().Arr.Diagnose(ctx, arr.Ref{Service: r.Where(), ID: r.ItemID}); err == nil && d.Verdict.Summary != "" {
 			why = strings.TrimSpace(why + "\n" + d.Verdict.Summary)
 		}
 		r, err = t.requests.Blocked(ctx, r.ID, clip(why, 600))
@@ -291,7 +291,7 @@ func (t *Tracker) finished(ctx context.Context, r *store.Request, history []arr.
 	imported := slices.IndexFunc(history, func(e arr.HistoryEntry) bool { return e.Event == arr.EventImported })
 
 	if r.Kind == arr.Movie {
-		details, err := t.requests.Catalog().Arr.Details(ctx, arr.Ref{Service: r.Service, ID: r.ItemID})
+		details, err := t.requests.Catalog().Arr.Details(ctx, arr.Ref{Service: r.Where(), ID: r.ItemID})
 		if err != nil {
 			return false, err
 		}
@@ -341,19 +341,21 @@ func (t *Tracker) counts(ctx context.Context, r store.Request) (onDisk, aired in
 	if err != nil {
 		return 0, 0, err
 	}
-	merged, err := t.requests.Catalog().Merged(ctx, &m)
+	// The request's own instance, whatever the title's card pointed at.
+	m.Ref = &arr.Ref{Service: r.Where(), ID: r.ItemID}
+	seasons, err := t.requests.Catalog().Seasons(ctx, &m)
 	if err != nil {
 		return 0, 0, err
 	}
 	wanted := request.SeasonsOf(r)
 	latest := 0
-	for _, s := range merged.Seasons {
+	for _, s := range seasons {
 		// An announced season with nothing aired is not the latest yet.
 		if s.Aired > 0 {
 			latest = max(latest, s.Season)
 		}
 	}
-	for _, s := range merged.Seasons {
+	for _, s := range seasons {
 		switch {
 		case len(wanted) > 0 && !slices.Contains(wanted, s.Season):
 		case len(wanted) == 0 && s.Season == 0:
@@ -393,7 +395,7 @@ func (t *Tracker) released(ctx context.Context, r store.Request) (bool, error) {
 	}
 	now := t.now()
 	coming := slices.ContainsFunc(calendar.Items, func(c arr.CalendarItem) bool {
-		return c.Service == r.Service && strings.EqualFold(c.Title, r.Title) && c.Date.After(now)
+		return c.Service == r.Where() && strings.EqualFold(c.Title, r.Title) && c.Date.After(now)
 	})
 	return !coming && r.Year <= now.Year(), nil
 }

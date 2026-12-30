@@ -24,7 +24,10 @@ type Request struct {
 	Title      string
 	Year       int
 	Service    string
-	ItemID     string
+	// Instance is the arr-mcp id of the service that holds or will hold the
+	// title. It is empty until that is known.
+	Instance string
+	ItemID   string
 	// Operation is what approval does: add, seasons or search.
 	Operation string
 	// Scope tells apart requests for different seasons of one series.
@@ -61,6 +64,14 @@ type Request struct {
 	LastError     string
 }
 
+// Where is the arr-mcp id to call for this request.
+func (r Request) Where() string {
+	if r.Instance != "" {
+		return r.Instance
+	}
+	return r.Service
+}
+
 // Notice is a message waiting to be sent. Its key is unique, so one event is
 // announced once.
 type Notice struct {
@@ -87,7 +98,7 @@ const requestColumns = `id, kind, external_id, title, year, service, item_id, op
 	state, step, requester_chat, requester_user, requester_name, chat_title, original_text, lang, media,
 	decline_reason, approver_msg, approver_photo, requester_msg, progress_msg, progress_text, progress_off,
 	created_at, updated_at, submitted_at, approved_at, closed_at, grabbed_at, checked_at, stuck_since,
-	failures, last_error`
+	failures, last_error, instance`
 
 func stamp(t time.Time) int64 {
 	if t.IsZero() {
@@ -112,7 +123,7 @@ func scanRequest(row scanner) (Request, error) {
 		&r.Scope, &r.Season, &r.Label, &r.State, &r.Step, &r.RequesterChat, &r.RequesterUser, &r.RequesterName,
 		&r.ChatTitle, &r.OriginalText, &r.Lang, &r.Media, &r.DeclineReason, &r.ApproverMsg, &r.ApproverPhoto,
 		&r.RequesterMsg, &r.ProgressMsg, &r.ProgressText, &r.ProgressOff, &created, &updated, &submitted,
-		&approved, &closed, &grabbed, &checked, &stuck, &r.Failures, &r.LastError)
+		&approved, &closed, &grabbed, &checked, &stuck, &r.Failures, &r.LastError, &r.Instance)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -127,7 +138,7 @@ func (r Request) values() []any {
 		r.OriginalText, r.Lang, r.Media, r.DeclineReason, r.ApproverMsg, r.ApproverPhoto, r.RequesterMsg,
 		r.ProgressMsg, r.ProgressText, r.ProgressOff, stamp(r.CreatedAt), stamp(r.UpdatedAt),
 		stamp(r.SubmittedAt), stamp(r.ApprovedAt), stamp(r.ClosedAt), stamp(r.GrabbedAt), stamp(r.CheckedAt),
-		stamp(r.StuckSince), r.Failures, r.LastError}
+		stamp(r.StuckSince), r.Failures, r.LastError, r.Instance}
 }
 
 // writable is requestColumns without the id.

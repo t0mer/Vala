@@ -44,7 +44,7 @@ func (s *Service) upcoming(ctx context.Context, a asked) {
 		return
 	}
 	items := slices.DeleteFunc(calendar.Items, func(c arr.CalendarItem) bool {
-		return c.Service != arr.Radarr && c.Service != arr.Sonarr
+		return arr.TypeOf(c.Service) != arr.Radarr && arr.TypeOf(c.Service) != arr.Sonarr
 	})
 	incomplete := slices.ContainsFunc(calendar.Degraded, func(id string) bool {
 		return strings.HasPrefix(id, arr.Radarr) || strings.HasPrefix(id, arr.Sonarr)
@@ -69,7 +69,7 @@ func (s *Service) upcoming(ctx context.Context, a asked) {
 			out.add(ctx, "\n<b>"+date+"</b>")
 		}
 		line := "🎬 " + i18n.Isolate(cut(c.Title, 100))
-		if c.Service == arr.Sonarr {
+		if arr.TypeOf(c.Service) == arr.Sonarr {
 			line = "📺 " + i18n.Isolate(cut(c.SeriesTitle, 100)) + " " + episodeCode(c.Season, c.Episode)
 		}
 		if c.HasFile {

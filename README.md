@@ -100,6 +100,16 @@ For **each label**, in Radarr (film labels) or Sonarr (show labels):
 2. Add a Deluge download client whose **Category** is the label and whose **Tags** holds that tag.
 3. In Deluge, enable the Label plugin and set the label's "move completed" folder. Radarr or Sonarr must be able to read that folder at the same path, or have a remote path mapping.
 
+### Several Radarr or Sonarr instances
+
+arr-mcp may have more than one of each, for example `radarr/Kids` and `radarr/Parents`. **Each label picks its instance: the one that has the label's tag.** Approving `kids-movies` adds the film to the Radarr with the tag `kids-movies`. There is no setting for this.
+
+- Put each label's tag and Deluge client in one instance only. A label tagged in two is disabled.
+- Vala checks every instance before saying a title is missing.
+- `QUALITY_PROFILE_*` is looked up by name in the label's instance. An instance with several root folders needs `LABEL_ROOT_FOLDERS` for each of its labels.
+- A title one instance already has is not added to another; the approver is told where it is.
+- Finish or cancel open requests before turning one instance into several, or renaming one. Requests remember the instance they were made with.
+
 Also:
 
 - Keep one Deluge client **without** tags, so titles added outside Vala still download. With only tagged clients, their grabs fail.
@@ -107,7 +117,7 @@ Also:
 - Use these tags only for labels. Tags also tie titles to indexers and to delay and release profiles.
 - The label decides where **Deluge** puts the download. The **root folder** decides where the library copy goes. If a label should change the library folder too, set `LABEL_ROOT_FOLDERS`.
 
-`vala check` verifies that every label exists as a tag and that profiles and folders resolve. It cannot see the download clients, so check steps 2 and 3 by hand. After a grab, Vala warns the approver if Deluge (when connected to arr-mcp) shows a different label.
+`vala check` verifies that every label exists as a tag, in one instance only, and that profiles and folders resolve. It cannot see the download clients, so check steps 2 and 3 by hand. After a grab, Vala warns the approver if Deluge (when connected to arr-mcp) shows a different label.
 
 ## Install
 

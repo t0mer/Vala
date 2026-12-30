@@ -41,6 +41,9 @@ type Title struct {
 // Item is a title managed by an *arr.
 type Item struct {
 	Title
+	// Instance is the id of the instance holding the item, when there are
+	// several of its service.
+	Instance  string
 	ID        int
 	HasFile   bool
 	Monitored bool
@@ -54,7 +57,12 @@ type Item struct {
 }
 
 // Service returns the *arr that manages the item.
-func (i *Item) Service() string { return serviceFor(i.Kind) }
+func (i *Item) Service() string {
+	if i.Instance != "" {
+		return i.Instance
+	}
+	return serviceFor(i.Kind)
+}
 
 func serviceFor(kind string) string {
 	if kind == arr.Series {
@@ -168,6 +176,40 @@ func New(t testing.TB) *Server {
 	return s
 }
 
+// Split gives a service several instances, each a copy of the single one.
+func (s *Server) Split(service string, names ...string) {
+	s.Lock(func() {
+		only := s.Options[service]
+		delete(s.Options, service)
+		for _, name := range names {
+			o := only
+			o.Instance = service + "/" + name
+			o.Tags = nil
+			s.Options[o.Instance] = o
+		}
+	})
+}
+
+// instances lists the ids of a service.
+func (s *Server) instances(service string) []string {
+	var out []string
+	for id := range s.Options {
+		if arr.TypeOf(id) == service {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// named joins the service and instance arguments, as arr-mcp takes them.
+func named(args map[string]any) string {
+	if instance := str(args, "instance"); instance != "" {
+		return str(args, "service") + "/" + instance
+	}
+	return str(args, "service")
+}
+
 // Lock runs f while no tool call is in progress.
 func (s *Server) Lock(f func()) {
 	s.mu.Lock()
@@ -197,6 +239,16 @@ func (s *Server) Applied(tool string) []Call {
 		}
 	}
 	return out
+}
+
+// held returns the item an instance has, or nil.
+func (s *Server) held(service, kind string, externalID int) *Item {
+	for _, i := range s.Items {
+		if i.Service() == service && i.Kind == kind && externalOf(kind, i.IDs) == externalID {
+			return i
+		}
+	}
+	return nil
 }
 
 // Item returns the managed item of a kind with the given external id.
@@ -364,8 +416,10 @@ func (s *Server) searchMedia(args map[string]any) (any, []arr.Card, error) {
 	}
 	if source == "discover" {
 		for _, t := range s.Catalog {
-			if service := serviceFor(t.Kind); wanted(t) && !s.isDegraded(service) {
-				add(t, s.Item(t.Kind, externalOf(t.Kind, t.IDs)), service)
+			for _, service := range s.instances(serviceFor(t.Kind)) {
+				if wanted(t) && !s.isDegraded(service) {
+					add(t, s.held(service, t.Kind, externalOf(t.Kind, t.IDs)), service)
+				}
 			}
 		}
 	} else {
@@ -392,8 +446,23 @@ func (s *Server) byID(service, id string) (*Item, error) {
 	return nil, fmt.Errorf("%s was not found: HTTP 404. This id does not exist", service)
 }
 
+// episodes spells out the season counts.
+func episodes(seasons []arr.Season) []arr.Episode {
+	out := []arr.Episode{}
+	for _, x := range seasons {
+		for i := range max(x.Total, x.Aired, x.OnDisk) {
+			e := arr.Episode{Season: x.Season, Monitored: x.Monitored, HasFile: i < x.OnDisk, AirDate: time.Now().AddDate(0, 1, 0)}
+			if i < x.Aired {
+				e.AirDate = time.Now().AddDate(0, -1, 0)
+			}
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 func (s *Server) mediaDetails(args map[string]any) (any, []arr.Card, error) {
-	if service := str(args, "service"); service != "" {
+	if service := named(args); service != "" {
 		item, err := s.byID(service, str(args, "id"))
 		if err != nil {
 			return nil, nil, err
@@ -416,6 +485,9 @@ func (s *Server) mediaDetails(args map[string]any) (any, []arr.Card, error) {
 				seasons = append(seasons, map[string]any{"season": x.Season, "monitored": x.Monitored})
 			}
 			out["seasons"] = seasons
+			if str(args, "detail") == "full" {
+				out["episodes"] = episodes(item.Seasons)
+			}
 		}
 		return out, []arr.Card{card}, nil
 	}
@@ -455,7 +527,7 @@ func (s *Server) getQueue(args map[string]any) (any, []arr.Card, error) {
 }
 
 func (s *Server) getHistory(args map[string]any) (any, []arr.Card, error) {
-	service, id, since := str(args, "service"), str(args, "id"), str(args, "since")
+	service, id, since := named(args), str(args, "id"), str(args, "since")
 	rows := []arr.HistoryEntry{}
 	for _, row := range s.History {
 		if row.Service != service || row.MediaID != id || s.isDegraded(service) {
@@ -474,8 +546,10 @@ func (s *Server) getHistory(args map[string]any) (any, []arr.Card, error) {
 func (s *Server) instanceOptions(args map[string]any) (any, []arr.Card, error) {
 	service := str(args, "service")
 	items := []arr.Instance{}
-	if o, ok := s.Options[service]; ok && !s.isDegraded(service) {
-		items = append(items, o)
+	for _, id := range s.instances(service) {
+		if !s.isDegraded(id) {
+			items = append(items, s.Options[id])
+		}
 	}
 	return map[string]any{"items": items, "degraded": s.degraded()}, nil, nil
 }
@@ -506,7 +580,7 @@ func (s *Server) diagnose(args map[string]any) (any, []arr.Card, error) {
 
 // write follows arr-mcp's protocol: refusal, no-op, preview, then confirm.
 func (s *Server) write(tool string, args map[string]any, noop bool, apply func() map[string]any) (any, []arr.Card, error) {
-	service := str(args, "service")
+	service := named(args)
 	if s.ReadOnly {
 		return nil, nil, fmt.Errorf("%s permission denied: token 'vala' is read-only", tool)
 	}
@@ -543,9 +617,9 @@ func (s *Server) write(tool string, args map[string]any, noop bool, apply func()
 }
 
 func (s *Server) addMedia(args map[string]any) (any, []arr.Card, error) {
-	service := str(args, "service")
+	service := named(args)
 	kind := arr.Movie
-	if service == arr.Sonarr {
+	if arr.TypeOf(service) == arr.Sonarr {
 		kind = arr.Series
 	}
 	external, err := strconv.Atoi(str(args, "external_id"))
@@ -555,7 +629,7 @@ func (s *Server) addMedia(args map[string]any) (any, []arr.Card, error) {
 	if s.isDegraded(service) {
 		return nil, nil, fmt.Errorf("%s is unreachable", service)
 	}
-	existing := s.Item(kind, external)
+	existing := s.held(service, kind, external)
 	if existing != nil {
 		return s.write("add_media", args, true, nil)
 	}
@@ -588,14 +662,14 @@ func (s *Server) addMedia(args map[string]any) (any, []arr.Card, error) {
 	}
 	return s.write("add_media", args, false, func() map[string]any {
 		s.nextID++
-		item := &Item{Title: *title, ID: s.nextID, Monitored: true, Tags: tags, Profile: profile, Root: root, AddedAt: time.Now()}
+		item := &Item{Title: *title, Instance: service, ID: s.nextID, Monitored: true, Tags: tags, Profile: profile, Root: root, AddedAt: time.Now()}
 		s.Items = append(s.Items, item)
 		return map[string]any{"id": item.ID, "title": item.Title.Title}
 	})
 }
 
 func (s *Server) setMonitoring(args map[string]any) (any, []arr.Card, error) {
-	item, err := s.byID(str(args, "service"), str(args, "id"))
+	item, err := s.byID(named(args), str(args, "id"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -616,7 +690,7 @@ func (s *Server) setMonitoring(args map[string]any) (any, []arr.Card, error) {
 }
 
 func (s *Server) triggerSearch(args map[string]any) (any, []arr.Card, error) {
-	if _, err := s.byID(str(args, "service"), str(args, "id")); err != nil {
+	if _, err := s.byID(named(args), str(args, "id")); err != nil {
 		return nil, nil, err
 	}
 	return s.write("trigger_search", args, false, func() map[string]any {

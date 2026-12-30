@@ -77,13 +77,13 @@ func (s *Service) seasonsInstead(ctx context.Context, r store.Request, m Media) 
 		return s.fail(ctx, r, err)
 	}
 	m.Ref = ref
-	details, err := s.catalog.Merged(ctx, &m)
+	counts, err := s.catalog.Seasons(ctx, &m)
 	if err != nil {
 		return s.fail(ctx, r, err)
 	}
 	var seasons []int
 	latest := 0
-	for _, season := range details.Seasons {
+	for _, season := range counts {
 		if season.Season > 0 {
 			seasons = append(seasons, season.Season)
 			if season.Aired > 0 {
@@ -129,7 +129,7 @@ func seasonDone(step string, season int) (monitored, searched bool) {
 // fetchSeasons monitors and searches each wanted season, saving every step so
 // that a retry carries on where it stopped. Nothing is ever undone.
 func (s *Service) fetchSeasons(ctx context.Context, r store.Request) (store.Request, error) {
-	ref := arr.Ref{Service: r.Service, ID: r.ItemID}
+	ref := arr.Ref{Service: r.Where(), ID: r.ItemID}
 	seasons := SeasonsOf(r)
 	if len(seasons) == 0 {
 		return s.fail(ctx, r, errors.New("no season to fetch"))

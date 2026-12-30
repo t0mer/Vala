@@ -29,22 +29,30 @@ func (c *Client) search(ctx context.Context, source, query, kind string, limit i
 // Discover looks a title up in the metadata databases. An empty kind searches
 // every kind.
 func (c *Client) Discover(ctx context.Context, query, kind string) (Search, error) {
-	return c.search(ctx, sourceDiscover, query, kind, 10)
+	// Every instance answers for itself, so one title takes several rows.
+	return c.search(ctx, sourceDiscover, query, kind, 50)
 }
 
 // Library searches what the *arrs and the media server already have.
 func (c *Client) Library(ctx context.Context, query, kind string) (Search, error) {
-	return c.search(ctx, sourceLibrary, query, kind, 25)
+	return c.search(ctx, sourceLibrary, query, kind, 100)
 }
 
 // Details reads one managed item.
 func (c *Client) Details(ctx context.Context, ref Ref) (Details, error) {
 	var out Details
 	var cards []Card
-	err := c.call(ctx, toolDetails, map[string]any{"service": ref.Service, "id": ref.ID}, &out, &cards)
+	err := c.call(ctx, toolDetails, target(map[string]any{"id": ref.ID}, ref.Service), &out, &cards)
 	if err == nil && len(cards) > 0 {
 		out.Card = &cards[0]
 	}
+	return out, err
+}
+
+// Episodes reads a series with every episode of it, in one instance.
+func (c *Client) Episodes(ctx context.Context, ref Ref) (Details, error) {
+	var out Details
+	err := c.call(ctx, toolDetails, target(map[string]any{"id": ref.ID, "detail": "full", "limit": 500}, ref.Service), &out, nil)
 	return out, err
 }
 
@@ -70,7 +78,7 @@ func (c *Client) Queue(ctx context.Context, full bool) (Queue, error) {
 
 // History reads an item's events, newest first, from since's day on.
 func (c *Client) History(ctx context.Context, ref Ref, since time.Time) (History, error) {
-	args := map[string]any{"service": ref.Service, "id": ref.ID, "limit": 500}
+	args := target(map[string]any{"id": ref.ID, "limit": 500}, ref.Service)
 	if !since.IsZero() {
 		args["since"] = since.UTC().Format(time.DateOnly)
 	}
@@ -82,7 +90,7 @@ func (c *Client) History(ctx context.Context, ref Ref, since time.Time) (History
 // Options reads the profiles, root folders and tags of a service.
 func (c *Client) Options(ctx context.Context, service string) (Options, error) {
 	var out Options
-	err := c.call(ctx, toolOptions, map[string]any{"service": service}, &out, nil)
+	err := c.call(ctx, toolOptions, target(map[string]any{}, service), &out, nil)
 	return out, err
 }
 
@@ -103,7 +111,7 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 // Diagnose asks why an item is not playable.
 func (c *Client) Diagnose(ctx context.Context, ref Ref) (Diagnosis, error) {
 	var out Diagnosis
-	err := c.call(ctx, toolDiagnose, map[string]any{"service": ref.Service, "id": ref.ID}, &out, nil)
+	err := c.call(ctx, toolDiagnose, target(map[string]any{"id": ref.ID}, ref.Service), &out, nil)
 	return out, err
 }
 
@@ -151,11 +159,10 @@ func (c *Client) write(ctx context.Context, tool string, args map[string]any) (W
 
 // AddMedia adds a film or series with the label as its tag.
 func (c *Client) AddMedia(ctx context.Context, a Add) (WriteResult, error) {
-	args := map[string]any{
-		"service":     a.Service,
+	args := target(map[string]any{
 		"external_id": strconv.Itoa(a.ExternalID),
 		"tags":        []string{a.Tag},
-	}
+	}, a.Service)
 	if a.QualityProfile != "" {
 		args["quality_profile"] = a.QualityProfile
 	}
@@ -171,15 +178,15 @@ func (c *Client) AddMedia(ctx context.Context, a Add) (WriteResult, error) {
 // MonitorSeason turns monitoring on for one season of a managed series. It does
 // not search.
 func (c *Client) MonitorSeason(ctx context.Context, ref Ref, season int) (WriteResult, error) {
-	return c.write(ctx, toolMonitoring, map[string]any{
-		"service": ref.Service, "id": ref.ID, "season": season, "monitored": true,
-	})
+	return c.write(ctx, toolMonitoring, target(map[string]any{
+		"id": ref.ID, "season": season, "monitored": true,
+	}, ref.Service))
 }
 
 // TriggerSearch asks the *arr to search. A season below zero means the whole
 // item.
 func (c *Client) TriggerSearch(ctx context.Context, ref Ref, season int) (WriteResult, error) {
-	args := map[string]any{"service": ref.Service, "id": ref.ID}
+	args := target(map[string]any{"id": ref.ID}, ref.Service)
 	if season >= 0 {
 		args["season"] = season
 	}

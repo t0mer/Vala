@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -118,7 +119,7 @@ func (s *Service) Draft(ctx context.Context, m Media, operation string, who Requ
 		RequesterName: who.Name, ChatTitle: who.ChatTitle, OriginalText: who.Text, Lang: who.Lang, Media: string(data),
 	}
 	if m.Ref != nil {
-		r.ItemID = m.Ref.ID
+		r.Instance, r.ItemID = m.Ref.Service, m.Ref.ID
 	}
 	return s.store.CreateRequest(ctx, r)
 }
@@ -315,6 +316,7 @@ func (s *Service) Approve(ctx context.Context, id, userID int64) (store.Request,
 	if r.State != AwaitingApproval {
 		return r, store.ErrState
 	}
+	instance := r.Instance
 	if r.Operation == OpAdd {
 		if r.Label == "" {
 			return r, ErrNoLabel
@@ -326,6 +328,7 @@ func (s *Service) Approve(ctx context.Context, id, userID int64) (store.Request,
 		if len(target.Problems) > 0 {
 			return r, fmt.Errorf("%w: %s", ErrSetup, target.Problems[0])
 		}
+		instance = target.Instance
 	}
 	if _, busy := s.running.LoadOrStore(id, true); busy {
 		return r, store.ErrState
@@ -333,7 +336,7 @@ func (s *Service) Approve(ctx context.Context, id, userID int64) (store.Request,
 	defer s.running.Delete(id)
 	label := r.Label
 	r, err = s.moveFrom(ctx, id, []string{AwaitingApproval}, Adding, func(r *store.Request) store.Change {
-		r.ApprovedAt, r.Step = s.store.Now(), ""
+		r.ApprovedAt, r.Step, r.Instance = s.store.Now(), "", instance
 		return store.Change{Events: []store.Event{{UserID: userID, Name: "approved", Detail: label}}}
 	})
 	if err != nil {
@@ -406,7 +409,7 @@ func (s *Service) execute(ctx context.Context, r store.Request) (store.Request, 
 		return s.fetchSeasons(ctx, r)
 	}
 	if r.Operation == OpSearch {
-		if _, err := s.catalog.Arr.TriggerSearch(ctx, arr.Ref{Service: r.Service, ID: r.ItemID}, r.Season); err != nil {
+		if _, err := s.catalog.Arr.TriggerSearch(ctx, arr.Ref{Service: r.Where(), ID: r.ItemID}, r.Season); err != nil {
 			return s.fail(ctx, r, err)
 		}
 		return s.added(ctx, r, r.ItemID)
@@ -419,12 +422,24 @@ func (s *Service) execute(ctx context.Context, r store.Request) (store.Request, 
 	if len(target.Problems) > 0 {
 		return s.fail(ctx, r, fmt.Errorf("%w: %s", ErrSetup, target.Problems[0]))
 	}
-	add := arr.Add{Service: r.Service, ExternalID: r.ExternalID, QualityProfile: target.Profile, RootFolder: target.Root, Tag: r.Label}
+	// The label may have moved to another instance since the approval.
+	if target.Instance != r.Where() {
+		return s.fail(ctx, r, fmt.Errorf("%w: the label now belongs to %s", ErrSetup, target.Instance))
+	}
+	add := arr.Add{Service: r.Where(), ExternalID: r.ExternalID, QualityProfile: target.Profile, RootFolder: target.Root, Tag: r.Label}
 	if r.Kind == arr.Series {
 		add.Monitor = r.Scope
 		if add.Monitor == "" {
 			add.Monitor = "all"
 		}
+	}
+	// arr-mcp refuses a second copy only within one instance.
+	held, err := s.catalog.Instances(ctx, m)
+	if err != nil {
+		return s.fail(ctx, r, err)
+	}
+	if len(held) > 0 && !slices.ContainsFunc(held, func(ref arr.Ref) bool { return ref.Service == r.Where() }) {
+		return s.fail(ctx, r, fmt.Errorf("%w: the title is already in %s", ErrSetup, held[0].Service))
 	}
 	res, err := s.catalog.Arr.AddMedia(ctx, add)
 	if err != nil {
@@ -456,8 +471,18 @@ func (s *Service) execute(ctx context.Context, r store.Request) (store.Request, 
 	return s.added(ctx, r, itemID)
 }
 
-// findItem returns the *arr's ref for the request's title, or nil when the
-// *arr does not have it.
+// refFor returns the title's item in the request's instance, or nil.
+func refFor(r store.Request, m Media) *arr.Ref {
+	for _, ref := range m.managed() {
+		if ref.Service == r.Where() {
+			return &ref
+		}
+	}
+	return nil
+}
+
+// findItem returns the ref for the request's title in its instance, or nil when
+// that instance does not have it.
 func (s *Service) findItem(ctx context.Context, r store.Request, m Media) (*arr.Ref, error) {
 	for _, year := range []int{m.Year, 0} {
 		found, err := s.catalog.Find(ctx, Query{Title: m.Title, Year: year, Kind: r.Kind})
@@ -466,7 +491,7 @@ func (s *Service) findItem(ctx context.Context, r store.Request, m Media) (*arr.
 		}
 		for _, candidate := range found.All {
 			if candidate.ExternalID() == r.ExternalID {
-				return candidate.Ref, nil
+				return refFor(r, candidate), nil
 			}
 		}
 	}
@@ -562,8 +587,11 @@ func (s *Service) recoverOne(ctx context.Context, r store.Request) error {
 			return err
 		}
 		for _, candidate := range found.All {
-			if candidate.ExternalID() == r.ExternalID && candidate.Ref != nil {
-				_, err := s.added(ctx, r, candidate.Ref.ID)
+			if candidate.ExternalID() != r.ExternalID {
+				continue
+			}
+			if ref := refFor(r, candidate); ref != nil {
+				_, err := s.added(ctx, r, ref.ID)
 				return err
 			}
 		}

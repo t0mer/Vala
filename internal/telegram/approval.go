@@ -97,7 +97,12 @@ func (s *Service) approverView(ctx context.Context, r store.Request) ([]block, m
 				}
 				return s.approverView(ctx, r)
 			}
-			out = append(out, escaped(lang, "service_line", "service", r.Service))
+			// Until a label is chosen there may be no instance to name.
+			where := r.Where()
+			if target.Instance != "" {
+				where = target.Instance
+			}
+			out = append(out, escaped(lang, "service_line", "service", where))
 			if target.Profile != "" {
 				out = append(out, escaped(lang, "profile_line", "profile", i18n.Isolate(target.Profile)))
 			}

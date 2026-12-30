@@ -94,6 +94,17 @@ type Details struct {
 	IDs       IDs                `json:"ids"`
 	Ratings   map[string]float64 `json:"ratings"`
 	Card      *Card              `json:"-"`
+	// Episodes come only when asked for in full.
+	Episodes  []Episode `json:"episodes"`
+	Truncated bool      `json:"episodesTruncated"`
+}
+
+// Episode is one episode of a series.
+type Episode struct {
+	Season    int       `json:"season"`
+	HasFile   bool      `json:"hasFile"`
+	Monitored bool      `json:"monitored"`
+	AirDate   time.Time `json:"airDate"`
 }
 
 // Season is one season's counts.
