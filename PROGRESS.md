@@ -8,6 +8,18 @@ Written for someone who was not watching. Newest milestone last.
 - The repository has **no Docker Hub secrets** (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`), so no release will be tagged until you add them.
 - Nothing has been run against a real Telegram bot, arr-mcp, Radarr, Sonarr, Deluge or Claude. That is yours to do.
 
+## Several Radarr and Sonarr instances (2026-12-30)
+
+The owner's arr-mcp has `radarr/Kids`, `radarr/Parents`, `sonarr/Kids` and `sonarr/Parents`, so the spec's "one instance of each" no longer held. The owner chose: each label picks its instance.
+
+- A label belongs to the instance that has its tag. No new setting. A tag in two instances disables the label.
+- A request keeps its service type (`radarr`), so one title cannot be requested once per instance, and records the instance beside it (migration 0002).
+- A title is "managed" where a discover hit carries a library id instead of the TMDB or TVDB id. With several, the one furthest along is shown.
+- arr-mcp's merged record names one instance. For a series held by two, the other instance's seasons are counted from its episode list (at most 500 episodes; beyond that the check reports that it could not be completed).
+- Before every add, all instances are searched, so a title is not downloaded twice.
+- Open requests made with one instance do not carry over if it is later split or renamed.
+- Checked against the owner's arr-mcp with reads only: `vala check`, and a lookup of two films and one series. **Not tested:** any write to a real instance.
+
 ## M0: skeleton
 
 **Built:** settings with all errors reported together and `<NAME>_FILE` secrets; `serve`, `check`, `healthcheck`, `version`; long polling with access control, `/id`, `/help`; heartbeat healthcheck; `FROM scratch` image; goreleaser for the five platforms; CI and release workflows.
