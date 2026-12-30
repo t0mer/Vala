@@ -94,3 +94,13 @@ Written for someone who was not watching. Newest milestone last.
 - "Partly there" series that are downloading show progress and offer nothing until the download ends.
 
 **Not tested:** real Sonarr. The contract tests cover `add_media`, not `set_monitoring` or a season search.
+
+## M6: /upcoming, /health, README, release (NOT COMPLETE)
+
+**Built:** `/upcoming` (also from free text), `/health`, the full README.
+
+**Proven:** `vala check` from the README's steps passes for the Docker image (read-only, no capabilities, named volume) and for the standalone binary, against a stand-in arr-mcp with `movies` and `shows` labels; the compose file parses; the systemd unit passes `systemd-analyze verify`.
+
+**Not proven:** a clean install running the bot, because that needs a real Telegram chat; the systemd service actually starting; anything on Windows beyond the CI tests and the build.
+
+**Not released.** The spec allows the first tag only when M6 is done. M6 and M4 are both unproven, so no tag was made. The Docker Hub secrets exist (added 2026-12-30). To release once satisfied: `git tag 2026.12.0 && git push origin 2026.12.0`.
