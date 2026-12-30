@@ -36,3 +36,18 @@ Written for someone who was not watching. Newest milestone last.
 - `get_media_details` by service and id has no season counts; only the query form does.
 
 **Not tested:** real *arr services; multiple Radarr or Sonarr instances (not supported); arr-mcp newer than 2.12.0 (2.13 and 2.14 exist and were not studied).
+
+## M2: requests, approval, labels
+
+**Built:** the request state machine with every change guarded in one SQLite transaction; requester buttons; the approver card with labels, profile, folder, free space and decline reason; the merged card for the approver's own requests; watchers; `/pending`, `/cancel`; retry after a failed add; expiry; recovery after a crash; the outbox sender; label, profile and folder checks in `vala check` and at startup.
+
+**Proven by tests:** a film is added with the chosen label's tag exactly once, including a double tap, a lost answer and a restart on either side of the add. A non-approver's press does nothing. The real arr-mcp contract test shows the tag id reaching Radarr's `POST`.
+
+**Decisions**
+- A request is created as a draft when its card is shown; only submitted requests block a second one for the same title.
+- A restart in the middle of adding never adds by itself: a title found in the *arr continues, anything else goes back to the approver.
+- "Decline" asks once: decline now, or reply to the card with a reason.
+- Nothing needs a label for "search again": the title keeps the one it has.
+- Series can be requested already, always with all seasons, until M5 adds the choice.
+
+**Not tested:** real Telegram clients, so the look of the cards and keyboards has not been seen. The Deluge label check after a grab comes with M3.
