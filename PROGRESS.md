@@ -81,3 +81,16 @@ Written for someone who was not watching. Newest milestone last.
 - SDK: `anthropic-sdk-go/v2` (the current major version).
 
 **Note on history:** commit `cf6653f` does not build on its own; the commit after it does. History was not rewritten.
+
+## M5: season choice, more seasons, partly available
+
+**Built:** a series that is not there offers all seasons, latest only or future only (the approver too); a partly available one offers each missing season and "everything missing"; a season named in free text is the only one offered when it is missing; each step of monitor-then-search is saved, and Retry continues from it.
+
+**Proven by tests:** asking for one missing season monitors and searches only that season and adds nothing; a failed search is reported with what was done, and Retry does only the rest; a restart in the middle waits for Retry.
+
+**Decisions**
+- A season named for a series that Sonarr does not have still offers the three spec choices; `add_media` cannot add one particular season.
+- At most the 8 latest missing seasons get their own button; "everything missing" covers all.
+- "Partly there" series that are downloading show progress and offer nothing until the download ends.
+
+**Not tested:** real Sonarr. The contract tests cover `add_media`, not `set_monitoring` or a season search.
