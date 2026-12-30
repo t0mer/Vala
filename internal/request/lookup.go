@@ -12,7 +12,6 @@ import (
 	"unicode"
 
 	"github.com/t0mer/vala/internal/arr"
-	"github.com/t0mer/vala/internal/tracker"
 )
 
 // ErrDegraded means a service needed for the answer did not reply. It is never
@@ -75,7 +74,7 @@ type Status struct {
 	SizeBytes int64
 	// Seasons are the counts of a managed series.
 	Seasons  []arr.Season
-	Progress tracker.Progress
+	Progress arr.Progress
 	// Since is when the *arr started looking, if known.
 	Since time.Time
 }
@@ -274,14 +273,14 @@ func (c Catalog) checkManaged(ctx context.Context, m *Media) (Status, error) {
 	if degraded(queue.Degraded, m.Ref.Service) {
 		return Status{}, ErrDegraded
 	}
-	progress, downloading := tracker.Summarize(queue.Items, m.Ref.Service, m.Ref.ID)
+	progress, downloading := arr.Summarize(queue.Items, m.Ref.Service, m.Ref.ID)
 
 	if m.Kind == arr.Movie && details.HasFile {
 		return Status{State: Available, Quality: details.Quality, SizeBytes: details.SizeBytes}, nil
 	}
 
 	// Season counts and the date added come only from the query form.
-	merged, mergedErr := c.merged(ctx, m)
+	merged, mergedErr := c.Merged(ctx, m)
 
 	if m.Kind == arr.Series {
 		var onDisk, aired int
@@ -325,8 +324,8 @@ func (c Catalog) checkManaged(ctx context.Context, m *Media) (Status, error) {
 	return status, nil
 }
 
-// merged reads the query form and makes sure it is the same title.
-func (c Catalog) merged(ctx context.Context, m *Media) (arr.Merged, error) {
+// Merged reads the query form and makes sure it is the same title.
+func (c Catalog) Merged(ctx context.Context, m *Media) (arr.Merged, error) {
 	query := m.Title
 	if m.Year > 0 {
 		query += " " + strconv.Itoa(m.Year)

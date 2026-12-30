@@ -31,6 +31,13 @@ var transitions = map[string][]string{
 	Stuck:     {Searching, Fetching, Ready, Expired},
 }
 
+// The scopes of a series request: what is monitored when it is added.
+const (
+	ScopeAll    = "all"
+	ScopeLatest = "lastSeason"
+	ScopeFuture = "future"
+)
+
 // Followed are the states in which downloads are followed.
 var Followed = []string{Searching, Fetching, NotFound, Stuck}
 

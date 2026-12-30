@@ -445,9 +445,11 @@ func (s *Service) findItem(ctx context.Context, r store.Request, m Media) (*arr.
 
 func (s *Service) added(ctx context.Context, r store.Request, itemID string) (store.Request, error) {
 	return s.moveFrom(ctx, r.ID, []string{Adding}, Searching, func(r *store.Request) store.Change {
-		r.ItemID, r.Step, r.LastError = itemID, "", ""
+		added := fmt.Sprintf("added:%d", r.Failures)
+		// From here Failures counts failed downloads.
+		r.ItemID, r.Step, r.LastError, r.Failures = itemID, "", "", 0
 		change := store.Change{
-			Notices: []store.Notice{s.card(*r, fmt.Sprintf("added:%d", r.Failures))},
+			Notices: []store.Notice{s.card(*r, added)},
 			Events:  []store.Event{{UserID: s.cfg.ApproverChatID, Name: "added"}},
 		}
 		if !s.Merged(*r) {
