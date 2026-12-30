@@ -5,7 +5,7 @@ Written for someone who was not watching. Newest milestone last.
 ## Before you use it
 
 - `t0mer/Vala` was already **public** when work started. Visibility was not changed.
-- The repository has **no Docker Hub secrets** (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`), so no release will be tagged until you add them.
+- Releases are run by hand, never by pushing a tag.
 - Nothing has been run against a real Telegram bot, arr-mcp, Radarr, Sonarr, Deluge or Claude. That is yours to do.
 
 ## Several Radarr and Sonarr instances (2026-12-30)
@@ -115,7 +115,7 @@ The owner's arr-mcp has `radarr/Kids`, `radarr/Parents`, `sonarr/Kids` and `sona
 
 **Not proven:** a clean install running the bot, because that needs a real Telegram chat; the systemd service actually starting; anything on Windows beyond the CI tests and the build.
 
-**Not released.** The spec allows the first tag only when M6 is done. M6 is unproven, so no tag was made. The Docker Hub secrets exist (added 2026-12-30). To release once satisfied: `git tag 2026.12.0 && git push origin 2026.12.0`.
+**Not released.** The spec allows the first release only when M6 is done, and M6 is unproven. The Docker Hub secrets exist (added 2026-12-30). Releases are run by hand (owner, 2026-12-31): `gh workflow run Release`. The workflow itself has never been run.
 
 ## Independent review, 2026-12-30
 

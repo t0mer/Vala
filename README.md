@@ -307,7 +307,7 @@ ANTHROPIC_API_KEY=... go test -tags live -run Phrases -v ./internal/intent/   # 
 
 Layout: `cmd/vala`, and under `internal/`: `config`, `intent` (Claude), `arr` (arr-mcp client and tool allowlist), `request` (states and approval), `tracker` (downloads), `telegram`, `store` (SQLite), `i18n`. Tests use the stand-ins under `test/`. See [`PROGRESS.md`](PROGRESS.md) for decisions and what is untested.
 
-Releases are version tags `YYYY.M.PATCH`, which build the image and the binaries.
+Releases are run by hand: **Actions → Release → Run workflow** on `main`, or `gh workflow run Release`. Leave the version blank for the next `YYYY.M.PATCH`. It publishes the image and the binaries, and creates the tag; pushing a tag yourself releases nothing.
 
 ## Contributing
 
