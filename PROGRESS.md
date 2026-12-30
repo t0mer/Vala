@@ -1,0 +1,38 @@
+# Progress
+
+Written for someone who was not watching. Newest milestone last.
+
+## Before you use it
+
+- `t0mer/Vala` was already **public** when work started. Visibility was not changed.
+- The repository has **no Docker Hub secrets** (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`), so no release will be tagged until you add them.
+- Nothing has been run against a real Telegram bot, arr-mcp, Radarr, Sonarr, Deluge or Claude. That is yours to do.
+
+## M0: skeleton
+
+**Built:** settings with all errors reported together and `<NAME>_FILE` secrets; `serve`, `check`, `healthcheck`, `version`; long polling with access control, `/id`, `/help`; heartbeat healthcheck; `FROM scratch` image; goreleaser for the five platforms; CI and release workflows.
+
+**Decisions**
+- `.env` is parsed with `compose-go/dotenv`, the parser Docker Compose itself uses, so both routes read a file the same way. A test compares the two.
+- Added `compose-go` for that reason; it is Apache-2.0.
+- The redacting logger strips every secret from every string and strips URLs from errors.
+- A stranger's three replies a day are counted in memory: nothing about strangers is stored.
+- Go 1.27.5: 1.27.1 had standard library vulnerabilities that `govulncheck` reported.
+- `.gitleaksignore` holds one false positive (an empty token in `.env.example` followed by the next variable name). It was pushed before I noticed the finding; there was no value in it.
+
+**Not tested:** a real Telegram bot. The image was built and run locally, but not connected to anything. The arm images and binaries were built, not run. Windows runs the unit and flow tests in CI, not the packaged binary. Task Scheduler and systemd are not covered yet.
+
+## M1: lookup and cards
+
+**Built:** arr-mcp client with a tool allowlist and unfencing; title lookup and existence check; `/movie` and `/show`; choice buttons; poster cards. A contract test runs the client against a real `arr-mcp:2.12.0` container with mock *arr services. An in-process fake arr-mcp drives the other tests.
+
+**Surprises in arr-mcp 2.12.0** (these differ from the build contract; the code follows what was observed)
+- Deluge queue rows have no `downloadId`. Their `id` is the infohash, matched to the *arr row's `downloadId` without case.
+- A live write without permission is an error result, not `permission.allowed: false`.
+- A no-op add has no `result.id`.
+- A bad confirm token is not an error: the answer has `confirm_error` and a new token.
+- `set_monitoring` for a season does not search, whatever its effect text says. It must be followed by `trigger_search`.
+- A title that is not yet in Radarr or Sonarr has **no synopsis**: arr-mcp sends overviews only for managed titles. Its card shows year, genres, runtime, ratings, poster and links.
+- `get_media_details` by service and id has no season counts; only the query form does.
+
+**Not tested:** real *arr services; multiple Radarr or Sonarr instances (not supported); arr-mcp newer than 2.12.0 (2.13 and 2.14 exist and were not studied).
