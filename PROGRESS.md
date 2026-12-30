@@ -104,3 +104,16 @@ Written for someone who was not watching. Newest milestone last.
 **Not proven:** a clean install running the bot, because that needs a real Telegram chat; the systemd service actually starting; anything on Windows beyond the CI tests and the build.
 
 **Not released.** The spec allows the first tag only when M6 is done. M6 and M4 are both unproven, so no tag was made. The Docker Hub secrets exist (added 2026-12-30). To release once satisfied: `git tag 2026.12.0 && git push origin 2026.12.0`.
+
+## Independent review, 2026-12-30
+
+A separate agent with no knowledge of how the code was written found no path that adds without the approver's press, and eight defects, all now fixed:
+
+1. A second tap on "Request this" cancelled the request.
+2. Approving a second scope of a series did nothing, because the add was a no-op. It now monitors and searches the approved seasons.
+3. A failed request did not hold its title, so it could be duplicated and Retry then failed silently. Failed requests now block duplicates and expire.
+4. "Latest season" never became ready once a later season was announced.
+5. Asking for a title that was already downloading did not add a watcher.
+6. "Future episodes only" reported "still searching" instead of "not out yet".
+7. The tracker ignored one form of a degraded service.
+8. A double-tapped Retry could drop the guard against recovery acting on a running add.
