@@ -53,6 +53,12 @@ func newHarness(t *testing.T) *harness {
 	h.requests = request.NewService(cfg, db, request.Catalog{Arr: client}, slog.New(slog.DiscardHandler))
 	cfg.ProgressInterval = 15 * time.Second
 	h.svc, _ = startService(t, Options{Config: cfg, Requests: h.requests}, h.tg)
+	// Tests change the settings; the startup check must have read them first.
+	select {
+	case <-h.svc.checked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the setup was not checked")
+	}
 	return h
 }
 

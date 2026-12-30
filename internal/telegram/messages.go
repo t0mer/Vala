@@ -115,6 +115,13 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 		}
 		title, year := splitYear(in.args)
 		s.search(ctx, a, request.Query{Title: title, Year: year, Kind: kind})
+	case "":
+		if in.args == "" {
+			s.sendHelp(ctx, in)
+			return
+		}
+		a.text = in.args
+		s.freeText(ctx, in, a)
 	default:
 		s.sendHelp(ctx, in)
 	}

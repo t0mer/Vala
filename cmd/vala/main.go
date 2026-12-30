@@ -17,6 +17,7 @@ import (
 	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/health"
+	"github.com/t0mer/vala/internal/intent"
 	"github.com/t0mer/vala/internal/logx"
 	"github.com/t0mer/vala/internal/request"
 	"github.com/t0mer/vala/internal/store"
@@ -171,7 +172,7 @@ func serve(ctx context.Context, envFile string, out io.Writer) error {
 	defer func() { _ = media.Close() }()
 
 	requests := request.NewService(cfg, db, request.Catalog{Arr: media}, log)
-	err = telegram.New(telegram.Options{Config: cfg, Log: log, Requests: requests}).Run(ctx)
+	err = telegram.New(telegram.Options{Intents: intent.New(cfg.AnthropicKey.Reveal(), cfg.AnthropicModel), Config: cfg, Log: log, Requests: requests}).Run(ctx)
 	if err != nil {
 		log.Error("stopped", "error", err)
 		return fmt.Errorf("running the bot: see the log")

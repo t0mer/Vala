@@ -32,6 +32,8 @@ const (
 
 // Options configure a Service.
 type Options struct {
+	// Intents reads free text. Without it only the commands work.
+	Intents  Understander
 	Config   *config.Config
 	Log      *slog.Logger
 	Requests *request.Service
@@ -47,6 +49,10 @@ type Service struct {
 	requests  *request.Service
 	wake      chan struct{}
 	edits     *editLimit
+	recall    *recall
+	intents   Understander
+	// checked is closed once the setup has been checked at startup.
+	checked chan struct{}
 
 	api      *bot.Bot
 	username string
@@ -64,6 +70,9 @@ func New(o Options) *Service {
 		requests:  o.Requests,
 		wake:      make(chan struct{}, 1),
 		edits:     newEditLimit(time.Now),
+		recall:    newRecall(time.Now),
+		intents:   o.Intents,
+		checked:   make(chan struct{}),
 		strangers: newDailyLimit(strangerRepliesPerDay, time.Now),
 	}
 }
@@ -136,7 +145,10 @@ func (s *Service) Run(ctx context.Context) error {
 
 	var background sync.WaitGroup
 	if s.requests != nil {
-		background.Go(func() { s.reportSetup(ctx) })
+		background.Go(func() {
+			s.reportSetup(ctx)
+			close(s.checked)
+		})
 		background.Go(func() { s.maintain(ctx) })
 		background.Go(func() { s.sendOutbox(ctx) })
 		background.Go(func() { tracker.New(s.cfg, s.requests, s, s.log).Run(ctx) })
