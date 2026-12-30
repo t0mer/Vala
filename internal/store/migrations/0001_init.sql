@@ -21,6 +21,7 @@ CREATE TABLE requests (
     media           TEXT    NOT NULL,
     decline_reason  TEXT    NOT NULL DEFAULT '',
     approver_msg    INTEGER NOT NULL DEFAULT 0,
+    approver_photo  INTEGER NOT NULL DEFAULT 0,
     requester_msg   INTEGER NOT NULL DEFAULT 0,
     progress_msg    INTEGER NOT NULL DEFAULT 0,
     progress_text   TEXT    NOT NULL DEFAULT '',

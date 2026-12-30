@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	// The pure Go driver keeps CGO off.
@@ -26,9 +27,12 @@ var ErrNotFound = errors.New("not found")
 
 // Store is the database.
 type Store struct {
-	db  *sql.DB
-	now func() time.Time
+	db *sql.DB
+	// clock can be replaced while the bot runs, in tests.
+	clock atomic.Pointer[func() time.Time]
 }
+
+func (s *Store) now() time.Time { return (*s.clock.Load())() }
 
 // Open opens or creates the database in dir and applies the migrations.
 func Open(ctx context.Context, dir string) (*Store, error) {
@@ -39,7 +43,8 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	// One connection serialises writers, which is plenty for one bot.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, now: time.Now}
+	s := &Store{db: db}
+	s.SetClock(time.Now)
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -48,7 +53,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 }
 
 // SetClock replaces the clock in tests.
-func (s *Store) SetClock(now func() time.Time) { s.now = now }
+func (s *Store) SetClock(now func() time.Time) { s.clock.Store(&now) }
 
 // Now is the store's clock.
 func (s *Store) Now() time.Time { return s.now() }
