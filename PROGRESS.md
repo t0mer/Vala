@@ -51,3 +51,17 @@ Written for someone who was not watching. Newest milestone last.
 - Series can be requested already, always with all seasons, until M5 adds the choice.
 
 **Not tested:** real Telegram clients, so the look of the cards and keyboards has not been seen. The Deluge label check after a grab comes with M3.
+
+## M3: tracking, live progress, notifications, /status
+
+**Built:** the polling loop; one progress message per downloading request, edited in place; ready, first-episode, not-found, stuck, repeated-failure, wrong-label and outage messages; stop after 30 days; `/status`.
+
+**Proven by tests:** progress moves in one message and the requester is told after import, not after download; a season pack is counted once; Deluge's row is preferred; no edit without a change; a deleted message ends updates; 429 pauses and drops missed updates; a restart edits the same message; a degraded service concludes nothing.
+
+**Decisions**
+- arr-mcp's calendar has no ids, so "not out yet" is decided by the film's title appearing there with a future date, or a year in the future.
+- For "future episodes only" there is one message, at the first imported episode, and the request closes: there is no set of aired episodes to wait for.
+- Queue aggregation lives in `internal/arr` (the spec's layout puts downloads in `tracker`), to avoid an import cycle with the existence check.
+- After an approval the first progress message can take up to 60 seconds to appear.
+
+**Not tested:** real download timing; whether real Sonarr puts a season pack's whole size on every row (the code assumes so, and counts one row); arr-mcp's library cache can make episode counts up to 5 minutes old.
