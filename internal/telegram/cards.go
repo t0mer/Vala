@@ -194,9 +194,15 @@ func (s *Service) statusBlocks(lang string, st request.Status) []block {
 	}
 }
 
-// sendCard sends the poster with the text as its caption, or the text alone
-// when there is no usable poster.
+// sendCard sends a card and returns its message id.
 func (s *Service) sendCard(ctx context.Context, chatID int64, lang string, m request.Media, state []block, keyboard models.ReplyMarkup) (int, error) {
+	id, _, err := s.sendCardAs(ctx, chatID, lang, m, state, keyboard)
+	return id, err
+}
+
+// sendCardAs sends the poster with the text as its caption, or the text alone
+// when there is no usable poster. photo reports which of the two it sent.
+func (s *Service) sendCardAs(ctx context.Context, chatID int64, lang string, m request.Media, state []block, keyboard models.ReplyMarkup) (messageID int, photo bool, err error) {
 	if poster := posterURL(m.Poster); poster != "" {
 		msg, err := s.api.SendPhoto(ctx, &bot.SendPhotoParams{
 			ChatID:      chatID,
@@ -206,7 +212,7 @@ func (s *Service) sendCard(ctx context.Context, chatID int64, lang string, m req
 			ReplyMarkup: keyboard,
 		})
 		if err == nil {
-			return msg.ID, nil
+			return msg.ID, true, nil
 		}
 		s.log.Warn("poster rejected", "chat_id", chatID, "error", err)
 	}
@@ -217,7 +223,7 @@ func (s *Service) sendCard(ctx context.Context, chatID int64, lang string, m req
 		ReplyMarkup: keyboard,
 	})
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return msg.ID, nil
+	return msg.ID, false, nil
 }

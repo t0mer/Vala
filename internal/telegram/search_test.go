@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-telegram/bot/models"
 
 	"github.com/t0mer/vala/internal/arr"
+	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/request"
 	"github.com/t0mer/vala/internal/store"
 	"github.com/t0mer/vala/test/fakearr"
@@ -17,9 +19,11 @@ import (
 )
 
 type harness struct {
-	tg    *faketg.Server
-	arr   *fakearr.Server
-	store *store.Store
+	tg       *faketg.Server
+	arr      *fakearr.Server
+	store    *store.Store
+	cfg      *config.Config
+	requests *request.Service
 }
 
 func newHarness(t *testing.T) *harness {
@@ -43,7 +47,10 @@ func newHarness(t *testing.T) *harness {
 		{Kind: arr.Movie, Title: "Dune", Year: 1984, IDs: arr.IDs{TMDB: 841}},
 		{Kind: arr.Series, Title: "Severance", Year: 2022, IDs: arr.IDs{TVDB: 371980}, Poster: "https://evil.example/x.jpg"},
 	}
-	startWith(t, Options{Config: cfg, Store: db, Catalog: request.Catalog{Arr: client}}, h.tg)
+	cfg.RequestExpiry, cfg.MinFreeGB = 72*time.Hour, 50
+	h.cfg = cfg
+	h.requests = request.NewService(cfg, db, request.Catalog{Arr: client}, slog.New(slog.DiscardHandler))
+	startWith(t, Options{Config: cfg, Requests: h.requests}, h.tg)
 	return h
 }
 

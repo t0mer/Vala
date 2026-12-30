@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-telegram/bot"
@@ -17,7 +18,6 @@ import (
 	"github.com/t0mer/vala/internal/config"
 	"github.com/t0mer/vala/internal/health"
 	"github.com/t0mer/vala/internal/request"
-	"github.com/t0mer/vala/internal/store"
 )
 
 // ErrConflict means another process polls the same bot token.
@@ -31,10 +31,9 @@ const (
 
 // Options configure a Service.
 type Options struct {
-	Config  *config.Config
-	Log     *slog.Logger
-	Store   *store.Store
-	Catalog request.Catalog
+	Config   *config.Config
+	Log      *slog.Logger
+	Requests *request.Service
 	// ServerURL replaces the Telegram API address in tests.
 	ServerURL string
 }
@@ -44,8 +43,8 @@ type Service struct {
 	cfg       *config.Config
 	log       *slog.Logger
 	serverURL string
-	store     *store.Store
-	catalog   request.Catalog
+	requests  *request.Service
+	wake      chan struct{}
 
 	api      *bot.Bot
 	username string
@@ -60,8 +59,8 @@ func New(o Options) *Service {
 		cfg:       o.Config,
 		log:       o.Log,
 		serverURL: o.ServerURL,
-		store:     o.Store,
-		catalog:   o.Catalog,
+		requests:  o.Requests,
+		wake:      make(chan struct{}, 1),
 		strangers: newDailyLimit(strangerRepliesPerDay, time.Now),
 	}
 }
@@ -132,7 +131,15 @@ func (s *Service) Run(ctx context.Context) error {
 			"chat_id", s.cfg.ApproverChatID, "error", err)
 	}
 
+	var background sync.WaitGroup
+	if s.requests != nil {
+		background.Go(func() { s.reportSetup(ctx) })
+		background.Go(func() { s.maintain(ctx) })
+		background.Go(func() { s.sendOutbox(ctx) })
+	}
 	api.Start(ctx)
+	cancel(nil)
+	background.Wait()
 
 	if cause := context.Cause(ctx); errors.Is(cause, ErrConflict) {
 		return cause

@@ -86,7 +86,20 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 	s.log.Info("message", "chat_id", in.chatID, "command", in.command)
 	s.log.Debug("message text", "chat_id", in.chatID, "text", m.Text)
 
+	a := asked{chatID: in.chatID, userID: in.userID, lang: in.lang, name: displayName(m.From), chatTitle: m.Chat.Title, text: m.Text}
+	if s.declineReason(ctx, m, in) {
+		return
+	}
+
 	switch in.command {
+	case "cancel":
+		s.cancelList(ctx, a)
+	case "pending":
+		if in.userID != s.cfg.ApproverChatID || in.chatID != s.cfg.ApproverChatID {
+			s.sendHelp(ctx, in)
+			return
+		}
+		s.pending(ctx, a)
 	case "id":
 		s.reply(ctx, in.chatID, i18n.T(in.lang, "your_chat_id", "id", in.chatID))
 	case "movie", "show":
@@ -99,7 +112,7 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 			return
 		}
 		title, year := splitYear(in.args)
-		s.search(ctx, asked{chatID: in.chatID, userID: in.userID, lang: in.lang}, request.Query{Title: title, Year: year, Kind: kind})
+		s.search(ctx, a, request.Query{Title: title, Year: year, Kind: kind})
 	default:
 		s.sendHelp(ctx, in)
 	}
@@ -140,14 +153,22 @@ func (s *Service) sendHelp(ctx context.Context, in incoming) {
 	s.reply(ctx, in.chatID, text)
 }
 
-// reply sends an HTML message. Outside strings must already be escaped.
-func (s *Service) reply(ctx context.Context, chatID int64, text string) {
-	_, err := s.api.SendMessage(ctx, &bot.SendMessageParams{
+// send sends an HTML message. Outside strings must already be escaped.
+func (s *Service) send(ctx context.Context, chatID int64, text string) (int, error) {
+	msg, err := s.api.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:    chatID,
 		Text:      text,
 		ParseMode: models.ParseModeHTML,
 	})
 	if err != nil {
+		return 0, err
+	}
+	return msg.ID, nil
+}
+
+// reply is send for answers that are not retried.
+func (s *Service) reply(ctx context.Context, chatID int64, text string) {
+	if _, err := s.send(ctx, chatID, text); err != nil {
 		s.log.Warn("send failed", "chat_id", chatID, "error", err)
 	}
 }

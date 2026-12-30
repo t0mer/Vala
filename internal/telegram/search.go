@@ -6,6 +6,7 @@ import (
 	"errors"
 	"html"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-telegram/bot"
@@ -27,6 +28,11 @@ type asked struct {
 	chatID int64
 	userID int64
 	lang   string
+	// name and chatTitle describe the person to the approver.
+	name      string
+	chatTitle string
+	// text is what the person wrote.
+	text string
 }
 
 func (s *Service) typing(ctx context.Context, chatID int64) {
@@ -50,7 +56,7 @@ func (s *Service) search(ctx context.Context, a asked, q request.Query) {
 		return
 	}
 	s.typing(ctx, a.chatID)
-	found, err := s.catalog.Find(ctx, q)
+	found, err := s.requests.Catalog().Find(ctx, q)
 	if err != nil {
 		s.replyFailure(ctx, a, err)
 		return
@@ -59,17 +65,32 @@ func (s *Service) search(ctx context.Context, a asked, q request.Query) {
 		s.reply(ctx, a.chatID, i18n.T(a.lang, "not_found", "title", html.EscapeString(i18n.Isolate(cut(q.Title, 200)))))
 		return
 	}
+	options := found.All[:min(len(found.All), request.MaxChoices)]
 	if found.Exact != nil {
-		s.show(ctx, a, *found.Exact)
+		exact := *found.Exact
+		for _, m := range options {
+			if m.ExternalID() != exact.ExternalID() || m.Kind != exact.Kind {
+				exact.Alternatives = append(exact.Alternatives, m)
+			}
+		}
+		s.show(ctx, a, exact)
 		return
 	}
-	s.choose(ctx, a, found.All[:min(len(found.All), request.MaxChoices)])
+	s.choose(ctx, a, options)
+}
+
+// pick is what a choice button stands for.
+type pick struct {
+	Media request.Media `json:"media"`
+	Text  string        `json:"text"`
 }
 
 // choose offers the results as buttons. Nothing picks for the person.
 func (s *Service) choose(ctx context.Context, a asked, options []request.Media) {
 	var rows [][]models.InlineKeyboardButton
-	for _, m := range options {
+	for i, m := range options {
+		choice := pick{Media: m, Text: a.text}
+		choice.Media.Alternatives = append(append([]request.Media{}, options[:i]...), options[i+1:]...)
 		label := "🎬 "
 		if m.Kind == arr.Series {
 			label = "📺 "
@@ -78,7 +99,7 @@ func (s *Service) choose(ctx context.Context, a asked, options []request.Media) 
 		if m.Year > 0 {
 			label += " (" + strconv.Itoa(m.Year) + ")"
 		}
-		button, err := s.button(ctx, label, a.userID, actionPick, 0, m, pickTTL)
+		button, err := s.button(ctx, label, a.userID, actionPick, 0, choice, pickTTL)
 		if err != nil {
 			s.replyFailure(ctx, a, err)
 			return
@@ -100,8 +121,8 @@ func (s *Service) button(ctx context.Context, text string, userID int64, action 
 	if err != nil {
 		return models.InlineKeyboardButton{}, err
 	}
-	id, err := s.store.SaveAction(ctx, store.Action{
-		Action: action, RequestID: requestID, Value: string(data), UserID: userID, Expires: s.store.Now().Add(ttl),
+	id, err := s.requests.Store().SaveAction(ctx, store.Action{
+		Action: action, RequestID: requestID, Value: string(data), UserID: userID, Expires: s.requests.Store().Now().Add(ttl),
 	})
 	if err != nil {
 		return models.InlineKeyboardButton{}, err
@@ -116,9 +137,13 @@ func (s *Service) show(ctx context.Context, a asked, m request.Media) {
 		return
 	}
 	s.typing(ctx, a.chatID)
-	status, err := s.catalog.Check(ctx, &m)
+	status, err := s.requests.Catalog().Check(ctx, &m)
 	if err != nil {
 		s.replyFailure(ctx, a, err)
+		return
+	}
+	if operation, label := offer(status); operation != "" {
+		s.offerCard(ctx, a, m, status, operation, label)
 		return
 	}
 	if _, err := s.sendCard(ctx, a.chatID, a.lang, m, s.statusBlocks(a.lang, status), nil); err != nil {
@@ -141,10 +166,11 @@ func (s *Service) replyFailure(ctx context.Context, a asked, err error) {
 // onCallback handles a button press.
 func (s *Service) onCallback(ctx context.Context, q *models.CallbackQuery) {
 	chat := q.From.ID
-	if q.Message.Message != nil {
-		chat = q.Message.Message.Chat.ID
-	} else if q.Message.InaccessibleMessage != nil {
-		chat = q.Message.InaccessibleMessage.Chat.ID
+	messageID, title := 0, ""
+	if m := q.Message.Message; m != nil {
+		chat, messageID, title = m.Chat.ID, m.ID, m.Chat.Title
+	} else if m := q.Message.InaccessibleMessage; m != nil {
+		chat = m.Chat.ID
 	}
 	if !s.cfg.Allowed(chat) {
 		return
@@ -154,7 +180,7 @@ func (s *Service) onCallback(ctx context.Context, q *models.CallbackQuery) {
 		lang = i18n.Detect(m.Caption+m.Text, lang)
 	}
 
-	action, err := s.store.Action(ctx, q.Data)
+	action, err := s.requests.Store().Action(ctx, q.Data)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		s.answer(ctx, q.ID, i18n.T(lang, "button_expired"))
@@ -163,20 +189,48 @@ func (s *Service) onCallback(ctx context.Context, q *models.CallbackQuery) {
 		s.log.Error("reading action", "error", err)
 		s.answer(ctx, q.ID, i18n.T(lang, "error"))
 		return
+	// Approval is checked against the person pressing, not only the chat.
+	case approverAction(action.Action) && q.From.ID != s.cfg.ApproverChatID:
+		s.answer(ctx, q.ID, i18n.T(lang, "not_approver"))
+		return
 	case action.UserID != q.From.ID:
 		s.answer(ctx, q.ID, i18n.T(lang, "not_yours"))
 		return
 	}
 	s.answer(ctx, q.ID, "")
+	a := asked{chatID: chat, userID: q.From.ID, lang: lang, name: displayName(&q.From), chatTitle: title}
 
-	if action.Action == actionPick {
-		var m request.Media
-		if err := json.Unmarshal([]byte(action.Value), &m); err != nil {
+	switch {
+	case action.Action == actionPick:
+		var choice pick
+		if err := json.Unmarshal([]byte(action.Value), &choice); err != nil {
 			s.log.Error("reading action value", "error", err)
 			return
 		}
-		s.show(ctx, asked{chatID: chat, userID: q.From.ID, lang: lang}, m)
+		a.text = choice.Text
+		s.show(ctx, a, choice.Media)
+	case approverAction(action.Action):
+		var value string
+		if err := json.Unmarshal([]byte(action.Value), &value); err != nil {
+			s.log.Error("reading action value", "error", err)
+			return
+		}
+		s.onApprover(ctx, a, action, value)
+	default:
+		s.onRequester(ctx, a, action, messageID)
 	}
+}
+
+// displayName is how the approver sees who asked.
+func displayName(u *models.User) string {
+	if u == nil {
+		return ""
+	}
+	name := strings.TrimSpace(u.FirstName + " " + u.LastName)
+	if u.Username != "" {
+		name = strings.TrimSpace(name + " @" + u.Username)
+	}
+	return name
 }
 
 func (s *Service) answer(ctx context.Context, id, text string) {

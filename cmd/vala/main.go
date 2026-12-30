@@ -129,6 +129,19 @@ func check(ctx context.Context, envFile string, out io.Writer) error {
 		return fmt.Errorf("arr-mcp: %w", err)
 	}
 	fmt.Fprintln(out, "arr-mcp: ok")
+
+	verifier := request.NewService(cfg, nil, request.Catalog{Arr: media}, slog.New(slog.DiscardHandler))
+	problems, err := verifier.Verify(ctx)
+	if err != nil {
+		return fmt.Errorf("checking labels, profiles and folders: %w", err)
+	}
+	for _, p := range problems {
+		fmt.Fprintln(out, "problem:", p)
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("%d problems with labels, profiles or folders", len(problems))
+	}
+	fmt.Fprintln(out, "labels, profiles and folders: ok")
 	return nil
 }
 
@@ -157,7 +170,8 @@ func serve(ctx context.Context, envFile string, out io.Writer) error {
 	media := arr.New(cfg.ArrURL, cfg.ArrToken.Reveal())
 	defer func() { _ = media.Close() }()
 
-	err = telegram.New(telegram.Options{Config: cfg, Log: log, Store: db, Catalog: request.Catalog{Arr: media}}).Run(ctx)
+	requests := request.NewService(cfg, db, request.Catalog{Arr: media}, log)
+	err = telegram.New(telegram.Options{Config: cfg, Log: log, Requests: requests}).Run(ctx)
 	if err != nil {
 		log.Error("stopped", "error", err)
 		return fmt.Errorf("running the bot: see the log")
