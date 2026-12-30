@@ -154,7 +154,7 @@ func (c Catalog) find(ctx context.Context, title string, year int, kind string) 
 		if kind != "" {
 			needed = []string{ServiceFor(kind)}
 		}
-		if slices.ContainsFunc(needed, func(s string) bool { return degraded(res.Degraded, s) }) {
+		if slices.ContainsFunc(needed, func(s string) bool { return Degraded(res.Degraded, s) }) {
 			return out, ErrDegraded
 		}
 		return out, nil
@@ -202,9 +202,9 @@ func (m *Media) addCard(card arr.Card) {
 	m.TMDBLink, m.IMDBLink = card.Links.TMDB, card.Links.IMDB
 }
 
-// degraded reports whether the service, or any part or instance of it, is in
+// Degraded reports whether the service, or any part or instance of it, is in
 // the list.
-func degraded(list []string, service string) bool {
+func Degraded(list []string, service string) bool {
 	return slices.ContainsFunc(list, func(id string) bool {
 		return id == service || strings.HasPrefix(id, service+":") || strings.HasPrefix(id, service+"/")
 	})
@@ -230,7 +230,7 @@ func (c Catalog) Check(ctx context.Context, m *Media) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	if degraded(res.Degraded, m.Service()) || slices.ContainsFunc(mediaServers, func(s string) bool { return degraded(res.Degraded, s) }) {
+	if Degraded(res.Degraded, m.Service()) || slices.ContainsFunc(mediaServers, func(s string) bool { return Degraded(res.Degraded, s) }) {
 		return Status{}, ErrDegraded
 	}
 	for _, hit := range res.Items {
@@ -274,7 +274,7 @@ func (c Catalog) checkManaged(ctx context.Context, m *Media) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	if degraded(queue.Degraded, m.Ref.Service) {
+	if Degraded(queue.Degraded, m.Ref.Service) {
 		return Status{}, ErrDegraded
 	}
 	progress, downloading := arr.Summarize(queue.Items, m.Ref.Service, m.Ref.ID)

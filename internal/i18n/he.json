@@ -120,5 +120,6 @@
   "health_labels": "תוויות ותיקיות",
   "health_labels_ok": "✅ הכול מוגדר",
   "health_disks": "מקום פנוי",
-  "disk_line": "{path}: {free} GB פנויים"
+  "disk_line": "{path}: {free} GB פנויים",
+  "status_failed": "ההוספה נכשלה"
 }

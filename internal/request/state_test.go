@@ -13,7 +13,7 @@ func TestEveryStateChange(t *testing.T) {
 		draft>awaiting_approval draft>cancelled draft>expired
 		awaiting_approval>adding awaiting_approval>declined awaiting_approval>expired awaiting_approval>cancelled
 		adding>searching adding>failed adding>awaiting_approval
-		failed>adding failed>declined
+		failed>adding failed>declined failed>expired
 		searching>downloading searching>ready searching>not_found searching>stuck searching>expired
 		downloading>searching downloading>ready downloading>stuck downloading>expired
 		not_found>downloading not_found>ready not_found>stuck not_found>expired

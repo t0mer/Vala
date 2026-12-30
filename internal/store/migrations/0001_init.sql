@@ -39,7 +39,7 @@ CREATE TABLE requests (
 );
 
 CREATE UNIQUE INDEX requests_one_active ON requests (service, external_id, scope)
-    WHERE state IN ('awaiting_approval', 'adding', 'searching', 'downloading', 'not_found', 'stuck');
+    WHERE state IN ('awaiting_approval', 'adding', 'searching', 'downloading', 'not_found', 'stuck', 'failed');
 CREATE INDEX requests_state ON requests (state);
 
 CREATE TABLE watchers (

@@ -111,7 +111,7 @@ func (t *Tracker) Tick(ctx context.Context) time.Duration {
 		if ctx.Err() != nil {
 			break
 		}
-		if slices.ContainsFunc(queue.Degraded, func(id string) bool { return id == r.Service || strings.HasPrefix(id, r.Service+"/") }) {
+		if request.Degraded(queue.Degraded, r.Service) {
 			// An empty queue from a service that did not answer says nothing.
 			continue
 		}
@@ -348,7 +348,10 @@ func (t *Tracker) counts(ctx context.Context, r store.Request) (onDisk, aired in
 	wanted := request.SeasonsOf(r)
 	latest := 0
 	for _, s := range merged.Seasons {
-		latest = max(latest, s.Season)
+		// An announced season with nothing aired is not the latest yet.
+		if s.Aired > 0 {
+			latest = max(latest, s.Season)
+		}
 	}
 	for _, s := range merged.Seasons {
 		switch {
@@ -377,6 +380,10 @@ func (t *Tracker) ready(ctx context.Context, id int64, detail string) (bool, err
 // to come; it has no ids, so films are matched by name.
 func (t *Tracker) released(ctx context.Context, r store.Request) (bool, error) {
 	if r.Kind == arr.Series {
+		// Only episodes still to come were asked for.
+		if r.Scope == request.ScopeFuture && r.Operation == request.OpAdd {
+			return false, nil
+		}
 		_, aired, err := t.counts(ctx, r)
 		return aired > 0, err
 	}

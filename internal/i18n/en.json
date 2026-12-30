@@ -120,5 +120,6 @@
   "health_labels": "Labels and folders",
   "health_labels_ok": "✅ Everything is set up",
   "health_disks": "Free space",
-  "disk_line": "{path}: {free} GB free"
+  "disk_line": "{path}: {free} GB free",
+  "status_failed": "Adding failed"
 }

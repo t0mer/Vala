@@ -152,6 +152,19 @@ func (s *Service) show(ctx context.Context, a asked, m request.Media) {
 	if _, err := s.sendCard(ctx, a.chatID, a.lang, m, s.statusBlocks(a.lang, status), nil); err != nil {
 		s.log.Warn("send failed", "chat_id", a.chatID, "error", err)
 	}
+	// There is nothing to ask for, but someone else's request may be the
+	// reason it is on its way; then this chat hears about it too.
+	if status.State == request.Available || status.State == request.ProbablyAvailable {
+		return
+	}
+	watching, err := s.requests.Watch(ctx, m, store.Watcher{ChatID: a.chatID, Lang: a.lang})
+	if err != nil {
+		s.log.Error("adding a watcher", "chat_id", a.chatID, "error", err)
+		return
+	}
+	if watching {
+		s.reply(ctx, a.chatID, i18n.T(a.lang, "already_requested", "title", html.EscapeString(i18n.Isolate(m.Title))))
+	}
 }
 
 func (s *Service) replyFailure(ctx context.Context, a asked, err error) {

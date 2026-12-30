@@ -66,6 +66,47 @@ func (s *Service) Choose(ctx context.Context, id int64, scope string) error {
 	return err
 }
 
+// seasonsInstead carries out an approved add of a series that turns out to be
+// there already, by monitoring and searching the seasons that were approved.
+func (s *Service) seasonsInstead(ctx context.Context, r store.Request, m Media) (store.Request, error) {
+	ref, err := s.findItem(ctx, r, m)
+	if err == nil && ref == nil {
+		err = errors.New("the title is reported as existing but cannot be found")
+	}
+	if err != nil {
+		return s.fail(ctx, r, err)
+	}
+	m.Ref = ref
+	details, err := s.catalog.Merged(ctx, &m)
+	if err != nil {
+		return s.fail(ctx, r, err)
+	}
+	var seasons []int
+	latest := 0
+	for _, season := range details.Seasons {
+		if season.Season > 0 {
+			seasons = append(seasons, season.Season)
+			if season.Aired > 0 {
+				latest = max(latest, season.Season)
+			}
+		}
+	}
+	if r.Scope == ScopeLatest && latest > 0 {
+		seasons = []int{latest}
+	}
+	if len(seasons) == 0 {
+		return s.fail(ctx, r, errors.New("the series is already there and lists no seasons"))
+	}
+	r, err = s.store.Update(ctx, r.ID, []string{Adding}, func(r *store.Request) (store.Change, error) {
+		r.Operation, r.Scope, r.ItemID, r.Step = OpSeasons, SeasonScope(seasons), ref.ID, ""
+		return store.Change{}, nil
+	})
+	if err != nil {
+		return r, err
+	}
+	return s.fetchSeasons(ctx, r)
+}
+
 // The steps of fetching a season, as saved on the request.
 const (
 	stepMonitored = "monitored"

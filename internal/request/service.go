@@ -214,12 +214,17 @@ func (s *Service) Submit(ctx context.Context, id int64) (Submission, error) {
 	if err != nil {
 		return Submission{}, err
 	}
+	if draft.State != Draft {
+		return Submission{}, store.ErrState
+	}
 	// A second try covers a request that closed between the two steps.
 	for range 2 {
 		active, err := s.store.ActiveFor(ctx, draft.Service, draft.ExternalID, draft.Scope, Active...)
 		switch {
+		case err == nil && active.ID == id:
+			return Submission{}, store.ErrState
 		case err == nil:
-			if _, err := s.move(ctx, id, Cancelled, nil); err != nil {
+			if _, err := s.moveFrom(ctx, id, []string{Draft}, Cancelled, nil); err != nil {
 				return Submission{}, err
 			}
 			if active.RequesterChat != draft.RequesterChat {
@@ -244,6 +249,19 @@ func (s *Service) Submit(ctx context.Context, id int64) (Submission, error) {
 		return Submission{Request: r}, err
 	}
 	return Submission{}, store.ErrDuplicate
+}
+
+// Watch adds the chat to whatever request is active for the title. It reports
+// false when there is none, or when it is the chat's own.
+func (s *Service) Watch(ctx context.Context, m Media, w store.Watcher) (bool, error) {
+	active, err := s.store.ActiveTitle(ctx, m.Service(), m.ExternalID(), Active...)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil || active.RequesterChat == w.ChatID {
+		return false, err
+	}
+	return true, s.store.AddWatcher(ctx, active.ID, w)
 }
 
 // Cancel withdraws a request that nobody has approved.
@@ -309,7 +327,9 @@ func (s *Service) Approve(ctx context.Context, id, userID int64) (store.Request,
 			return r, fmt.Errorf("%w: %s", ErrSetup, target.Problems[0])
 		}
 	}
-	s.running.Store(id, true)
+	if _, busy := s.running.LoadOrStore(id, true); busy {
+		return r, store.ErrState
+	}
 	defer s.running.Delete(id)
 	label := r.Label
 	r, err = s.moveFrom(ctx, id, []string{AwaitingApproval}, Adding, func(r *store.Request) store.Change {
@@ -327,7 +347,9 @@ func (s *Service) Retry(ctx context.Context, id, userID int64) (store.Request, e
 	if userID != s.cfg.ApproverChatID {
 		return store.Request{}, errors.New("only the approver can retry")
 	}
-	s.running.Store(id, true)
+	if _, busy := s.running.LoadOrStore(id, true); busy {
+		return store.Request{}, store.ErrState
+	}
 	defer s.running.Delete(id)
 	r, err := s.moveFrom(ctx, id, []string{Failed}, Adding, func(*store.Request) store.Change {
 		return store.Change{Events: []store.Event{{UserID: userID, Name: "retried"}}}
@@ -413,6 +435,9 @@ func (s *Service) execute(ctx context.Context, r store.Request) (store.Request, 
 			}
 		}
 		return s.fail(ctx, r, err)
+	}
+	if res.NoOp && r.Kind == arr.Series && r.Scope != ScopeFuture {
+		return s.seasonsInstead(ctx, r, m)
 	}
 	itemID := ""
 	if res.Result.ID > 0 {
@@ -563,7 +588,7 @@ func (s *Service) stillAdding(ctx context.Context, id int64) bool {
 // Expire closes requests nobody answered and drafts nobody used, and deletes
 // what is old.
 func (s *Service) Expire(ctx context.Context) error {
-	open, err := s.store.InStates(ctx, Draft, AwaitingApproval)
+	open, err := s.store.InStates(ctx, Draft, AwaitingApproval, Failed)
 	if err != nil {
 		return err
 	}
@@ -579,6 +604,18 @@ func (s *Service) Expire(ctx context.Context) error {
 				break
 			}
 			_, err = s.moveFrom(ctx, r.ID, []string{AwaitingApproval}, Expired, func(r *store.Request) store.Change {
+				change := store.Change{Notices: []store.Notice{s.card(*r, "expired")}}
+				for _, w := range audience {
+					change.Notices = append(change.Notices, s.text(*r, "expired", w.ChatID, w.Lang, "request_expired", nil))
+				}
+				return change
+			})
+		case r.State == Failed && now.Sub(r.ApprovedAt) > s.cfg.RequestExpiry:
+			var audience []store.Watcher
+			if audience, err = s.audience(ctx, r); err != nil {
+				break
+			}
+			_, err = s.moveFrom(ctx, r.ID, []string{Failed}, Expired, func(r *store.Request) store.Change {
 				change := store.Change{Notices: []store.Notice{s.card(*r, "expired")}}
 				for _, w := range audience {
 					change.Notices = append(change.Notices, s.text(*r, "expired", w.ChatID, w.Lang, "request_expired", nil))

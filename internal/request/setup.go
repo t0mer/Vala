@@ -36,7 +36,7 @@ func (s *Service) options(ctx context.Context, service string) (arr.Instance, er
 	if err != nil {
 		return arr.Instance{}, err
 	}
-	if degraded(res.Degraded, service) {
+	if Degraded(res.Degraded, service) {
 		return arr.Instance{}, ErrDegraded
 	}
 	for _, item := range res.Items {

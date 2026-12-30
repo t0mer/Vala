@@ -256,6 +256,20 @@ func (s *Store) ActiveFor(ctx context.Context, service string, externalID int, s
 	return list[0], nil
 }
 
+// ActiveTitle returns the oldest request for a title, whatever its scope.
+func (s *Store) ActiveTitle(ctx context.Context, service string, externalID int, states ...string) (Request, error) {
+	where, args := in(states)
+	where += ` AND service = ? AND external_id = ?`
+	list, err := s.list(ctx, where, append(args, service, externalID)...)
+	if err != nil {
+		return Request{}, err
+	}
+	if len(list) == 0 {
+		return Request{}, ErrNotFound
+	}
+	return list[0], nil
+}
+
 // Watcher is a chat that wants to hear about someone else's request.
 type Watcher struct {
 	ChatID int64

@@ -24,7 +24,7 @@ var transitions = map[string][]string{
 	AwaitingApproval: {Adding, Declined, Expired, Cancelled},
 	// Adding returns to AwaitingApproval when a restart finds nothing was added.
 	Adding:    {Searching, Failed, AwaitingApproval},
-	Failed:    {Adding, Declined},
+	Failed:    {Adding, Declined, Expired},
 	Searching: {Fetching, Ready, NotFound, Stuck, Expired},
 	Fetching:  {Searching, Ready, Stuck, Expired},
 	NotFound:  {Fetching, Ready, Stuck, Expired},
@@ -43,7 +43,7 @@ var Followed = []string{Searching, Fetching, NotFound, Stuck}
 
 // Active are the states that block a second request for the same title. The
 // same list is in the unique index of the database.
-var Active = []string{AwaitingApproval, Adding, Searching, Fetching, NotFound, Stuck}
+var Active = []string{AwaitingApproval, Adding, Searching, Fetching, NotFound, Stuck, Failed}
 
 // CanMove reports whether a request may go from one state to another.
 func CanMove(from, to string) bool { return slices.Contains(transitions[from], to) }
