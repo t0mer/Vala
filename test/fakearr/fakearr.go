@@ -4,9 +4,11 @@
 package fakearr
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -87,6 +89,9 @@ type Server struct {
 	ReadOnly bool
 	// Down makes every request fail.
 	Down bool
+	// LoseAnswer carries out the confirmed call of this tool and then fails
+	// the request, as when the connection drops.
+	LoseAnswer string
 	// FailTool makes the named tool return this error.
 	FailTool map[string]string
 
@@ -135,9 +140,20 @@ func New(t testing.TB) *Server {
 	inner := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		s.mu.Lock()
-		down := s.Down
+		down, lose := s.Down, s.LoseAnswer
 		s.mu.Unlock()
+		if lose != "" && bytes.Contains(body, []byte(`"`+lose+`"`)) && bytes.Contains(body, []byte(`"confirm"`)) {
+			inner.ServeHTTP(httptest.NewRecorder(), r)
+			http.Error(w, "connection lost", http.StatusBadGateway)
+			return
+		}
 		switch {
 		case down:
 			http.Error(w, "down", http.StatusBadGateway)

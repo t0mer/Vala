@@ -21,19 +21,21 @@ var ErrDegraded = errors.New("a service needed for the check did not answer")
 
 // Media is a title Vala can show and request.
 type Media struct {
-	Kind     string             `json:"kind"`
-	Title    string             `json:"title"`
-	Year     int                `json:"year,omitempty"`
-	IDs      arr.IDs            `json:"ids"`
-	Ref      *arr.Ref           `json:"ref,omitempty"`
-	Poster   string             `json:"poster,omitempty"`
-	Overview string             `json:"overview,omitempty"`
-	Genres   []string           `json:"genres,omitempty"`
-	Runtime  int                `json:"runtime,omitempty"`
-	Seasons  int                `json:"seasons,omitempty"`
-	TMDBLink string             `json:"tmdbLink,omitempty"`
-	IMDBLink string             `json:"imdbLink,omitempty"`
-	Ratings  map[string]float64 `json:"ratings,omitempty"`
+	Kind     string   `json:"kind"`
+	Title    string   `json:"title"`
+	Year     int      `json:"year,omitempty"`
+	IDs      arr.IDs  `json:"ids"`
+	Ref      *arr.Ref `json:"ref,omitempty"`
+	Poster   string   `json:"poster,omitempty"`
+	Overview string   `json:"overview,omitempty"`
+	Genres   []string `json:"genres,omitempty"`
+	Runtime  int      `json:"runtime,omitempty"`
+	Seasons  int      `json:"seasons,omitempty"`
+	TMDBLink string   `json:"tmdbLink,omitempty"`
+	IMDBLink string   `json:"imdbLink,omitempty"`
+	// Alternatives are the other results, offered by "not this one".
+	Alternatives []Media            `json:"alternatives,omitempty"`
+	Ratings      map[string]float64 `json:"ratings,omitempty"`
 }
 
 // ExternalID is the id the *arr adds the title by: TMDB for films, TVDB for
