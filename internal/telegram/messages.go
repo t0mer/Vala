@@ -1,0 +1,123 @@
+package telegram
+
+import (
+	"context"
+	"strings"
+
+	"github.com/go-telegram/bot"
+	"github.com/go-telegram/bot/models"
+
+	"github.com/t0mer/vala/internal/i18n"
+)
+
+// incoming is a message addressed to Vala.
+type incoming struct {
+	chatID int64
+	userID int64
+	// command is the command name without the slash or bot name, or "".
+	command string
+	// args is the text after the command, or the whole text without the
+	// mention of Vala.
+	args string
+	lang string
+}
+
+// parse returns the message, and false when it is not addressed to Vala: in
+// groups she reacts only to commands, mentions and replies to her.
+func (s *Service) parse(m *models.Message) (incoming, bool) {
+	text := strings.TrimSpace(m.Text)
+	in := incoming{chatID: m.Chat.ID, lang: i18n.Detect(text, s.cfg.DefaultLanguage)}
+	if m.From != nil {
+		in.userID = m.From.ID
+	}
+	if text == "" {
+		return in, false
+	}
+	group := m.Chat.Type != models.ChatTypePrivate
+
+	if strings.HasPrefix(text, "/") {
+		head, rest, _ := strings.Cut(text, " ")
+		if i := strings.IndexByte(head, '\n'); i >= 0 {
+			head, rest = head[:i], head[i+1:]+" "+rest
+		}
+		name, target, addressed := strings.Cut(head[1:], "@")
+		if addressed && !strings.EqualFold(target, s.username) {
+			return in, false
+		}
+		in.command = strings.ToLower(name)
+		in.args = strings.TrimSpace(rest)
+		return in, true
+	}
+
+	mention := "@" + strings.ToLower(s.username)
+	mentioned := false
+	var kept []string
+	for _, word := range strings.Fields(text) {
+		if strings.ToLower(strings.TrimRight(word, ",.:!?")) == mention {
+			mentioned = true
+			continue
+		}
+		kept = append(kept, word)
+	}
+	replied := m.ReplyToMessage != nil && m.ReplyToMessage.From != nil && m.ReplyToMessage.From.ID == s.botID
+	if group && !mentioned && !replied {
+		return in, false
+	}
+	in.args = strings.Join(kept, " ")
+	return in, true
+}
+
+func (s *Service) onMessage(ctx context.Context, m *models.Message) {
+	// Access comes first: nothing else looks at a stranger's message.
+	allowed := s.cfg.Allowed(m.Chat.ID)
+	in, ok := s.parse(m)
+	if !ok {
+		return
+	}
+	if !allowed {
+		s.onStranger(ctx, in)
+		return
+	}
+
+	s.log.Info("message", "chat_id", in.chatID, "command", in.command)
+	s.log.Debug("message text", "chat_id", in.chatID, "text", m.Text)
+
+	switch in.command {
+	case "id":
+		s.reply(ctx, in.chatID, i18n.T(in.lang, "your_chat_id", "id", in.chatID))
+	default:
+		s.sendHelp(ctx, in)
+	}
+}
+
+// onStranger tells a chat that is not allowed its id, and nothing else.
+func (s *Service) onStranger(ctx context.Context, in incoming) {
+	if in.command != "start" && in.command != "id" {
+		return
+	}
+	if !s.strangers.allow(in.chatID) {
+		return
+	}
+	s.log.Info("access request", "chat_id", in.chatID)
+	s.reply(ctx, in.chatID, i18n.T(in.lang, "no_access", "id", in.chatID))
+}
+
+func (s *Service) sendHelp(ctx context.Context, in incoming) {
+	text := i18n.T(in.lang, "help")
+	if in.chatID == s.cfg.ApproverChatID {
+		text += "\n\n" + i18n.T(in.lang, "help_approver")
+	}
+	s.reply(ctx, in.chatID, text)
+}
+
+// reply sends an HTML message. Outside strings must already be escaped.
+func (s *Service) reply(ctx context.Context, chatID int64, text string) {
+	_, err := s.api.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:    chatID,
+		Text:      text,
+		ParseMode: models.ParseModeHTML,
+	})
+	if err != nil {
+		s.log.Warn("send failed", "chat_id", chatID, "error", err)
+	}
+}
