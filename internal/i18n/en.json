@@ -112,5 +112,13 @@
   "scope_all": "All seasons",
   "scope_lastSeason": "Latest season only",
   "scope_future": "Future episodes only",
-  "scope_": "All seasons"
+  "scope_": "All seasons",
+  "upcoming_title": "Coming in the next 14 days",
+  "nothing_upcoming": "Nothing is coming in the next 14 days.",
+  "list_incomplete": "A service did not answer, so this list may be incomplete.",
+  "health_services": "Services",
+  "health_labels": "Labels and folders",
+  "health_labels_ok": "✅ Everything is set up",
+  "health_disks": "Free space",
+  "disk_line": "{path}: {free} GB free"
 }

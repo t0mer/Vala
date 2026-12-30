@@ -94,6 +94,14 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 	switch in.command {
 	case "status":
 		s.status(ctx, a)
+	case "upcoming":
+		s.upcoming(ctx, a)
+	case "health":
+		if in.userID != s.cfg.ApproverChatID || in.chatID != s.cfg.ApproverChatID {
+			s.sendHelp(ctx, in)
+			return
+		}
+		s.health(ctx, a)
 	case "cancel":
 		s.cancelList(ctx, a)
 	case "pending":

@@ -133,6 +133,8 @@ func (s *Service) act(ctx context.Context, in incoming, a asked, got intent.Resu
 		s.search(ctx, a, q)
 	case intent.Status:
 		s.status(ctx, a)
+	case intent.Upcoming:
+		s.upcoming(ctx, a)
 	case intent.Cancel:
 		s.cancelList(ctx, a)
 	default:

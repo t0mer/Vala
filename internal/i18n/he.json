@@ -112,5 +112,13 @@
   "scope_all": "כל העונות",
   "scope_lastSeason": "רק העונה האחרונה",
   "scope_future": "רק פרקים חדשים",
-  "scope_": "כל העונות"
+  "scope_": "כל העונות",
+  "upcoming_title": "בקרוב ב-14 הימים הקרובים",
+  "nothing_upcoming": "אין שום דבר ב-14 הימים הקרובים.",
+  "list_incomplete": "אחד השירותים לא ענה, כך שהרשימה אולי חלקית.",
+  "health_services": "שירותים",
+  "health_labels": "תוויות ותיקיות",
+  "health_labels_ok": "✅ הכול מוגדר",
+  "health_disks": "מקום פנוי",
+  "disk_line": "{path}: {free} GB פנויים"
 }
