@@ -66,9 +66,9 @@ Written for someone who was not watching. Newest milestone last.
 
 **Not tested:** real download timing; whether real Sonarr puts a season pack's whole size on every row (the code assumes so, and counts one row); arr-mcp's library cache can make episode counts up to 5 minutes old.
 
-## M4: Claude, free text, limits (UNPROVEN)
+## M4: Claude, free text, limits
 
-**Unproven:** the milestone is done "when the intent set passes", and the set has not been run: there is no `ANTHROPIC_API_KEY` where this was built. 42 phrases, half in Hebrew, are in `internal/intent/live_test.go`; run them with `ANTHROPIC_API_KEY=... go test -tags live -run Phrases -v ./internal/intent/`. They cost a little money.
+**Intent set passed** on 2026-12-30: all 42 phrases, half in Hebrew, against `claude-haiku-5-5`. To run it again (it costs a little): `ANTHROPIC_API_KEY=... go test -tags live -run Phrases -v ./internal/intent/`.
 
 **Built:** one structured-output call per free-text message (15 s, one retry); validation in Go; the last 3 messages of 10 minutes as context, kept in memory only; hourly per-chat and daily limits; music refusal.
 
@@ -103,7 +103,7 @@ Written for someone who was not watching. Newest milestone last.
 
 **Not proven:** a clean install running the bot, because that needs a real Telegram chat; the systemd service actually starting; anything on Windows beyond the CI tests and the build.
 
-**Not released.** The spec allows the first tag only when M6 is done. M6 and M4 are both unproven, so no tag was made. The Docker Hub secrets exist (added 2026-12-30). To release once satisfied: `git tag 2026.12.0 && git push origin 2026.12.0`.
+**Not released.** The spec allows the first tag only when M6 is done. M6 is unproven, so no tag was made. The Docker Hub secrets exist (added 2026-12-30). To release once satisfied: `git tag 2026.12.0 && git push origin 2026.12.0`.
 
 ## Independent review, 2026-12-30
 
