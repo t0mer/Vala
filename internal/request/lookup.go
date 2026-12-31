@@ -106,7 +106,7 @@ type Found struct {
 }
 
 // MaxChoices is how many results are offered at once.
-const MaxChoices = 5
+const MaxChoices = 10
 
 // Catalog looks titles up and checks whether they are there.
 type Catalog struct {

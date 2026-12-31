@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"html"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,6 +56,15 @@ func (s *Service) search(ctx context.Context, a asked, q request.Query) {
 		s.reply(ctx, a.chatID, i18n.T(a.lang, "disabled_"+q.Kind))
 		return
 	}
+	// With one kind turned off, the list must not offer it.
+	if q.Kind == "" {
+		switch {
+		case !s.enabled(arr.Movie):
+			q.Kind = arr.Series
+		case !s.enabled(arr.Series):
+			q.Kind = arr.Movie
+		}
+	}
 	s.typing(ctx, a.chatID)
 	found, err := s.requests.Catalog().Find(ctx, q)
 	if err != nil {
@@ -68,18 +78,36 @@ func (s *Service) search(ctx context.Context, a asked, q request.Query) {
 	for i := range found.All {
 		found.All[i].Wanted = q.Season
 	}
-	options := found.All[:min(len(found.All), request.MaxChoices)]
-	if found.Exact != nil {
-		exact := *found.Exact
-		for _, m := range options {
-			if m.ExternalID() != exact.ExternalID() || m.Kind != exact.Kind {
-				exact.Alternatives = append(exact.Alternatives, m)
+	// A card is shown at once only when there is nothing to choose between: one
+	// result, or one that matches both the title and the year asked for.
+	if len(found.All) == 1 || (found.Exact != nil && q.Year > 0) {
+		chosen := found.All[0]
+		if found.Exact != nil {
+			chosen = *found.Exact
+		}
+		for _, m := range found.All {
+			if len(chosen.Alternatives) < request.MaxChoices-1 && (m.ExternalID() != chosen.ExternalID() || m.Kind != chosen.Kind) {
+				chosen.Alternatives = append(chosen.Alternatives, m)
 			}
 		}
-		s.show(ctx, a, exact)
+		s.show(ctx, a, chosen)
 		return
 	}
-	s.choose(ctx, a, options)
+	s.choose(ctx, a, firstChoices(found))
+}
+
+// firstChoices returns the results to list, with an exact title first so that
+// the limit cannot leave it out.
+func firstChoices(found request.Found) []request.Media {
+	options := slices.Clone(found.All)
+	if found.Exact != nil {
+		i := slices.IndexFunc(options, func(m request.Media) bool {
+			return m.Kind == found.Exact.Kind && m.ExternalID() == found.Exact.ExternalID()
+		})
+		exact := options[i]
+		options = slices.Insert(slices.Delete(options, i, i+1), 0, exact)
+	}
+	return options[:min(len(options), request.MaxChoices)]
 }
 
 // pick is what a choice button stands for.

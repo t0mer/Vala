@@ -129,3 +129,9 @@ A separate agent with no knowledge of how the code was written found no path tha
 6. "Future episodes only" reported "still searching" instead of "not out yet".
 7. The tracker ignored one form of a degraded service.
 8. A double-tapped Retry could drop the guard against recovery acting on a running add.
+
+## 2026-12-31: the flow of /movie and /show
+
+- `/movie` or `/show` without a title asks for it with Telegram's reply box. Nothing is stored: the question replied to says which kind was asked.
+- Several results are always listed, up to 10, with an exact title first (owner's decision; it replaces "show a single exact match"). A card comes at once only for one result, or when a year was given and one result matches title and year.
+- Not tested in a real Telegram client. Known limits: "Not this one" can end at a card without buttons when the next title is already there; with several instances some listed titles may come without a poster.

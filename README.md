@@ -26,6 +26,7 @@ Named after Vala Mal Doran, Stargate's thief who can get her hands on anything.
 ## What it does
 
 - Takes free text in Hebrew or English, or `/movie` and `/show`, which work without Claude.
+- When a name matches several titles, lists up to ten of them to choose from.
 - Shows a poster card saying whether the title is there, partly there, downloading, being looked for, or missing.
 - Offers all seasons, the latest or only future episodes for a new series, and the missing seasons of one you partly have.
 - Sends every download to one approver, who chooses the label. The approver's own requests need the same press.
