@@ -12,7 +12,6 @@ import (
 
 	"github.com/t0mer/vala/internal/arr"
 	"github.com/t0mer/vala/internal/i18n"
-	"github.com/t0mer/vala/internal/request"
 )
 
 // incoming is a message addressed to Vala.
@@ -118,18 +117,24 @@ func (s *Service) onMessage(ctx context.Context, m *models.Message) {
 		if in.command == "show" {
 			kind = arr.Series
 		}
-		if in.args == "" {
-			s.reply(ctx, in.chatID, i18n.T(in.lang, "usage_"+kind))
-			return
+		switch {
+		case !s.enabled(kind):
+			s.reply(ctx, in.chatID, i18n.T(in.lang, "disabled_"+kind))
+		case in.args == "":
+			s.askTitle(ctx, m, in.lang, kind)
+		default:
+			s.searchTitle(ctx, a, kind, in.args)
 		}
-		title, year := splitYear(in.args)
-		s.search(ctx, a, request.Query{Title: title, Year: year, Kind: kind})
 	case "":
 		if in.args == "" {
 			s.sendHelp(ctx, in)
 			return
 		}
 		a.text = in.args
+		if kind := s.asking(m); kind != "" {
+			s.searchTitle(ctx, a, kind, in.args)
+			return
+		}
 		s.freeText(ctx, in, a)
 	default:
 		s.sendHelp(ctx, in)

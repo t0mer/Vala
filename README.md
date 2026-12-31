@@ -260,7 +260,7 @@ Program commands: `vala serve`, `vala check` (settings, arr-mcp and labels), `va
 | Command | Who | What it does |
 |---|---|---|
 | `/start`, `/help` | allowed chats | What Vala can do |
-| `/movie title`, `/show title` | allowed chats | Search without Claude. A year helps: `/movie Dune 2021` |
+| `/movie title`, `/show title` | allowed chats | Search without Claude. A year helps: `/movie Dune 2021`. Without a title, Vala asks for it and opens a reply box |
 | `/status` | allowed chats | Your active requests; the approver sees all |
 | `/upcoming` | allowed chats | The next 14 days |
 | `/cancel` | allowed chats | Withdraw your own request before it is approved |
