@@ -1,6 +1,6 @@
 # Vala
 
-Telegram bot that finds and downloads movies and TV shows in plain language, with approval, through [arr-mcp](https://github.com/t0mer/arr-mcp).
+Telegram bot that finds and downloads movies and TV shows in plain language, with approval, through [arr-mcp](https://github.com/bardesss/arr-mcp).
 
 Ask for a film or show in Hebrew or English. Vala finds the exact title, checks whether you already have it, and if not, sends it to one approver, who picks a Deluge label and presses Approve. Only then is it added. You are told when it has been imported and is ready.
 
@@ -69,7 +69,7 @@ Invented data:
 
 ## Requirements
 
-- [arr-mcp](https://github.com/t0mer/arr-mcp) 2.12.0 or later, connected to Radarr (films) and/or Sonarr (shows). Deluge in arr-mcp is optional; it gives smoother progress and the label check.
+- [arr-mcp](https://github.com/bardesss/arr-mcp) 2.12.0 or later, connected to Radarr (films) and/or Sonarr (shows). Deluge in arr-mcp is optional; it gives smoother progress and the label check.
 - Deluge with the Label plugin.
 - A Telegram bot token.
 - An Anthropic API key, from the [Claude Console](https://console.anthropic.com/). Messages are read by Claude and billed to that account.
